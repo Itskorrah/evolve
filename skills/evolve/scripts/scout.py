@@ -128,11 +128,17 @@ def unused_leads(atlas: Atlas) -> list[dict]:
              and not {"scripts", "bin", "examples", "docs", "migrations", "pages", "plugins", "tools"} & set(PurePosixPath(n).parts)]
     if not names:
         return []
-    corpus = {n: read_text(atlas.root, n) or "" for n in atlas.all}
+    # Every identifier counts, so a name used in configuration or prose keeps its module.
+    stems = {part for n in names for part in re.findall(r"\w+", PurePosixPath(n).stem)}
+    mentions: dict = defaultdict(set)
+    for other in atlas.all:
+        for word in stems.intersection(re.findall(r"\w+", read_text(atlas.root, other) or "")):
+            mentions[word].add(other)
     found = []
     for name in names:
-        text, stem = corpus[name], PurePosixPath(name).stem
-        if text.startswith("#!") or "__main__" in text or any(re.search(rf"\b{re.escape(stem)}\b", t) for n, t in corpus.items() if n != name):
+        text = read_text(atlas.root, name) or ""
+        shared = set.intersection(*(mentions[w] for w in re.findall(r"\w+", PurePosixPath(name).stem)))
+        if text.startswith("#!") or "__main__" in text or shared - {name}:
             continue
         found.append(lead("unused-module", name, None, "nothing imports it or mentions its name", "unused"))
     return found
@@ -228,7 +234,12 @@ def python_leads(name: str, tree: ast.Module) -> list[dict]:
     def report(rule: str, node: ast.AST, evidence: str) -> None:
         found.append(lead(rule, name, node.lineno, evidence, f"{owner(node)}:{evidence}"))
 
-    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    parents: dict = {}
+    nodes = [tree]
+    for node in nodes:  # Grows while it is read: a breadth-first walk that keeps parents.
+        for child in ast.iter_child_nodes(node):
+            parents[child] = node
+            nodes.append(child)
 
     def owner(node) -> str:
         while node in parents:
@@ -244,7 +255,7 @@ def python_leads(name: str, tree: ast.Module) -> list[dict]:
             node = node.value
         return ".".join([node.id, *reversed(parts)]) if isinstance(node, ast.Name) else ""
 
-    for node in ast.walk(tree):
+    for node in nodes:
         if isinstance(node, ast.Assert) and isinstance(node.test, ast.Tuple) and node.test.elts:
             report("assert-tuple", node, "asserts a non-empty tuple, which is always true")
         if tests:
@@ -262,9 +273,10 @@ def python_leads(name: str, tree: ast.Module) -> list[dict]:
         elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             defaults = [d for d in [*node.args.defaults, *node.args.kw_defaults] if isinstance(d, (ast.List, ast.Dict, ast.Set))]
             arguments = [*node.args.posonlyargs, *node.args.args][-len(node.args.defaults):] if node.args.defaults else []
-            mutated = {a.arg for a, d in [*zip(arguments, node.args.defaults), *zip(node.args.kwonlyargs, node.args.kw_defaults)] if d in defaults}
-            if mutated & _mutated_names(node):
-                report("mutable-default", node, f"{node.name}() changes its shared default for {', '.join(sorted(mutated & _mutated_names(node)))}")
+            defaulted = {a.arg for a, d in [*zip(arguments, node.args.defaults), *zip(node.args.kwonlyargs, node.args.kw_defaults)] if d in defaults}
+            mutated = sorted(defaulted & _mutated_names(node)) if defaulted else []
+            if mutated:
+                report("mutable-default", node, f"{node.name}() changes its shared default for {', '.join(mutated)}")
         elif isinstance(node, ast.Compare) and any(isinstance(o, (ast.Is, ast.IsNot)) for o in node.ops):
             if any(isinstance(c, ast.Constant) and isinstance(c.value, (str, int, bytes, float)) and not isinstance(c.value, bool) for c in [node.left, *node.comparators]):
                 report("identity-literal", node, "compares a literal with `is`")

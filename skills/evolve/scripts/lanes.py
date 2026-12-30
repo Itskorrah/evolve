@@ -110,7 +110,8 @@ def take(root: Path, name: str) -> dict:
         for file, entry in changed.items():
             managed_path(root, file)
             if file not in here:
-                copies.append(file)
+                # A file Git ignores here is invisible to the comparison but still the user's.
+                (conflicts if entry["status"] == "A" and (root / file).exists() else copies).append(file)
                 continue
             merged = merge(root, lane["base"], file, path) if entry["status"] == here[file]["status"] == "M" and not entry["binary"] else None
             if merged is None:
@@ -118,7 +119,7 @@ def take(root: Path, name: str) -> dict:
             else:
                 writes[file] = merged
         if conflicts:
-            raise EvolveError("The lane and the project changed the same lines; nothing was written. Combine by hand: "
+            raise EvolveError("The lane and the project changed the same content; nothing was written. Combine by hand: "
                               + ", ".join(f"{WORKSPACE}/lanes/{name}/{f}" for f in conflicts))
         worktrees.overlay(path, root, copies)
         for file, data in writes.items():
@@ -131,12 +132,17 @@ def take(root: Path, name: str) -> dict:
 
 
 def merge(root: Path, base: str, file: str, lane: Path) -> bytes | None:
+    """Three-way merge that ignores line-ending differences and keeps the project's own."""
+    versions = [(root / file).read_bytes(), git(root, "cat-file", "blob", f"{base}:{file}"), (lane / file).read_bytes()]
+    windows = versions[0].count(b"\r\n") * 2 > versions[0].count(b"\n")
     with tempfile.TemporaryDirectory(dir=root / WORKSPACE) as temporary:
-        original = Path(temporary) / "base"
-        # Apply the project's own line-ending rules, as a checkout would.
-        original.write_bytes(git(root, "cat-file", "--filters", f"{base}:{file}"))
-        result = subprocess.run(["git", "merge-file", "-p", str(root / file), str(original), str(lane / file)], capture_output=True, check=False)
-    return result.stdout if result.returncode == 0 else None
+        paths = [Path(temporary) / name for name in ("project", "base", "lane")]
+        for path, data in zip(paths, versions):
+            path.write_bytes(data.replace(b"\r\n", b"\n"))
+        result = subprocess.run(["git", "merge-file", "-p", *map(str, paths)], capture_output=True, check=False)
+    if result.returncode:
+        return None
+    return result.stdout.replace(b"\n", b"\r\n") if windows else result.stdout
 
 
 def retire(root: Path, lane: dict, commit: str | None) -> None:

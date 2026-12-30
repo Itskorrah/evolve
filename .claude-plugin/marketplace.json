@@ -1,0 +1,13 @@
+{
+  "name": "evolve",
+  "description": "Evolve, an evidence-backed software improvement skill pack.",
+  "owner": {"name": "Itskorrah", "url": "https://github.com/Itskorrah"},
+  "plugins": [
+    {
+      "name": "evolve",
+      "source": "./",
+      "description": "Autonomous software improvement with proof, repository intelligence, memory and continuation.",
+      "category": "development"
+    }
+  ]
+}

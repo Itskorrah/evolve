@@ -228,6 +228,18 @@ def redact_argv(arguments: list[str]) -> list[str]:
     return result
 
 
+def kill_tree(process: subprocess.Popen) -> None:
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], capture_output=True, check=False)
+        if process.poll() is None:
+            process.kill()
+        return
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+
+
 def run_command(root: Path, arguments: list[str], timeout: float, *,
                 stdin: str | None = None, env: dict | None = None, limit: float = 3600) -> dict:
     """Execute an explicit argv without a shell; drain bounded combined output."""
@@ -277,17 +289,12 @@ def run_command(root: Path, arguments: list[str], timeout: float, *,
         process.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
         timed_out = True
-        if os.name == "nt":
-            subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
-                           capture_output=True, check=False)
-            if process.poll() is None:
-                process.kill()
-        else:
-            try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
+        kill_tree(process)
         process.wait(timeout=10)
+    except BaseException:
+        # The child has its own session, so an interrupt here would not reach it.
+        kill_tree(process)
+        raise
     reader.join(timeout=2)
     incomplete = reader.is_alive()
     if reader.is_alive():

@@ -16,6 +16,12 @@ Use these as investigation routes, not a compulsory list of modifications:
 | Dependencies | Is a version risk applicable/reachable? Check current primary advisories, licences, migrations and deployment constraints. |
 | Tooling and docs | Are setup/CI/release instructions executable and truthful? Does a broken script conceal failures? |
 
+`evolve scout` finds the traces that faults leave in source, history and docs: discarded
+errors, untested hotspots, repeatedly fixed files, drifting documentation, copied
+blocks and hidden coupling. Work through its strongest leads, but do not mistake an
+empty list for a healthy product. Wrong results, missing features and confusing flows
+leave no such trace.
+
 Start at critical data paths and core workflows, then expand into unexamined areas.
 Use history/churn as a signal, not as a reason to ignore old critical code. Deep
 audits increase coverage and evidence depth; they do not legitimise weak findings.
@@ -42,8 +48,9 @@ findings, correct attribution and reject design preferences masquerading as bugs
 Check whether an ADR documents an intentional tradeoff. Reopening a decision needs
 observed harm or changed requirements, not a generic pattern recommendation.
 
-Record candidates as verified, needs investigation, rejected or deferred. Explain
-rejections that would otherwise waste later runs. Do not claim an absence of
+Record candidates as verified, needs investigation, rejected or deferred. Use
+`dismiss` with a reason for a lead that is wrong or intended; later runs then skip it
+and trust that rule less in this project. Do not claim an absence of
 vulnerabilities from a finite audit.
 
 ## Product opportunities

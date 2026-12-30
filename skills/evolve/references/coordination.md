@@ -1,45 +1,52 @@
-# Coordinate parallel agents
+# Parallel agents and competing solutions
 
-Use delegation only where the host permits it and the task benefits. The coordinator
-owns scope, priorities, integration, evidence vetting and delivery. Available slots,
-models and tool capabilities come from the host; do not invent them.
+Delegate only where the host permits it and the task benefits. The coordinator owns
+scope, priorities, the ledger, integration, evidence and delivery. Use the agents,
+models and tools that actually exist.
 
 ## Investigation
 
-Give each investigator a bounded area/category, the user outcome, base revision,
-relevant project conventions, exclusions, and the finding format. Require evidence,
-confidence and actual methods. Include secret-handling and instruction-hierarchy
-rules; a child may not inherit them. Read cited locations before accepting findings.
+Give each investigator one area, the user's outcome, the base revision, project
+conventions, exclusions and the finding format. Repeat the rules on secrets and
+instruction hierarchy; a child may not inherit them. Ask for evidence, confidence and
+method. Read cited locations before accepting a finding. Two investigators on one
+area need a reason, such as confirming a high-risk claim independently.
 
-Useful parallel work includes independent workflows, packages, audit categories,
-technical research or a fresh review. Overlapping investigations need an explicit
-purpose, such as independent confirmation of a high-risk claim.
+## Lanes
 
-## Implementation
+A lane is an isolated checkout of the project as it stands, uncommitted work
+included. Separate conversations do not isolate files; lanes do.
 
-Assign file/module ownership and interface contracts. Use separate worktrees when
-supported. If isolation is unavailable, serialize overlapping edits and parallelise
-read-only work instead. Never pretend separate agent conversations isolate files.
+```sh
+evolve lane open --task E001 --name index --approach "Add a covering index"
+evolve lane open --task E001 --name batch --approach "Batch the lookups"
+evolve lane compare --task E001 -- <test command>
+evolve lane take --lane E001-index
+evolve lane close --lane E001-batch --reason "Same speed, twice the change"
+```
 
-Agree on shared schema/API changes before dependants implement against them. Bound
-concurrency to the tool/environment and resource budget. Separate build/cache paths
-where the stack requires them; account for disk and cleanup.
+Give each agent its lane path and approach, and tell it to edit only there. Use lanes
+in two ways:
 
-Agents return a focused diff, acceptance evidence, remaining concerns and next
-action. They do not push or merge beyond the user's permission. The coordinator
-reviews/integrates changes, resolves conflicts by understanding both sides, and
-rechecks the integrated result.
+- **Parallel tasks.** One lane each, with agreed file ownership and interfaces.
+  Settle shared schema or API changes before dependants build on them.
+- **Competing solutions.** Two or three genuinely different approaches to one hard
+  problem. Write the acceptance test in the project first: `compare` runs that copy
+  in every lane, so a lane cannot pass by weakening it. Choose by correctness, then
+  by simplicity and fit. The ordering shown is not a verdict.
+
+`take` merges into the working tree without committing, and writes nothing if the
+same lines conflict. `close` keeps a patch. Record evidence after integration, since
+results from a lane do not cover the combined source. Name ignored needs with
+`--link`, and allow for the disk and build caches each lane costs.
+
+Agents return a focused result, remaining concerns and the next action. They do not
+write the ledger, push or merge beyond the user's permission.
 
 ## Review
 
-Give the reviewer raw outcome/criteria/source and artifacts, not the desired verdict.
-Do not let the implementer be the only judge of consequential work when independent
-review is available. Vet findings and repair actual problems. Stop nesting agents
-when another agent adds no independent evidence.
-
-## Shared state
-
-The coordinator is the normal ledger owner. Helper writes are lock-protected, but
-that does not isolate application edits. Investigators can return findings without
-writing the ledger. Coordinate command/check recording against a stable source
-snapshot; concurrent source edits make evidence stale and require rechecks.
+Give a fresh reviewer the output of `context --task E001 --review`. It has the
+problem, criteria, reach and diff, and leaves out your lessons and conclusions. Do not
+let the implementer be the only judge of consequential work when a reviewer is
+available. Vet findings before acting on them. Stop adding agents when another one
+would bring no independent evidence.

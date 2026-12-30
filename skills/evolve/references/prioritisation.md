@@ -6,8 +6,7 @@ decision aid, not a target number of changes.
 ## Rank opportunities
 
 Consider impact (who/how often/how severely), confidence, effort, dependencies and
-regression risk. The ledger's optional impact × confidence / effort score orders
-eligible tasks; it does not override critical integrity/security work, dependency
+regression risk. `next` orders eligible tasks by impact × confidence / effort; it does not override critical integrity/security work, dependency
 ordering or engineering judgement. Risk informs the required safeguards, not an
 automatic reason to avoid hard problems.
 

@@ -6,6 +6,7 @@ treat their results as leads, and `GRAPHED` says where dependency edges exist.
 from __future__ import annotations
 
 import ast
+from bisect import bisect_left, bisect_right
 import io
 from pathlib import PurePosixPath
 import re
@@ -91,26 +92,36 @@ def parse_python(text: str) -> ast.Module | None:
 def describe(path: str, text: str) -> dict:
     """Facts that depend only on this file's bytes, so they can be cached by digest."""
     lang = language(path)
-    masked = mask(text, lang)
     facts = {"language": lang, "lines": text.count("\n") + (not text.endswith("\n") and bool(text)),
-             "branches": len(BRANCHES.findall(masked)), "symbols": [], "imports": []}
+             "branches": 0, "symbols": [], "imports": []}
     tree = parse_python(text) if lang == "Python" else None
     if tree is not None:
-        facts["branches"] = _python_branches(tree)
-        facts["symbols"] = _python_symbols(tree)
-        facts["imports"] = _python_imports(tree)
+        # One traversal serves every fact; large repositories are mostly tree walking.
+        nodes = list(ast.walk(tree))
+        lines = sorted(line for node in nodes for line in _branch_lines(node))
+        facts["branches"] = len(lines)
+        facts["symbols"] = _python_symbols(tree, lines)
+        facts["imports"] = _python_imports(nodes)
     elif lang:
+        masked = mask(text, lang)
+        facts["branches"] = len(BRANCHES.findall(masked))
         facts["symbols"] = _pattern_symbols(masked, lang)
         facts["imports"] = _pattern_imports(mask(text, lang, strings=False), lang)
     return facts
 
 
-def _python_branches(tree: ast.AST) -> int:
-    kinds = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.ExceptHandler, ast.IfExp, ast.comprehension, ast.Assert, ast.match_case)
-    return sum(isinstance(n, kinds) or (isinstance(n, ast.BoolOp) and len(n.values) - 1) for n in ast.walk(tree))
+def _branch_lines(node: ast.AST) -> list[int]:
+    """The line of each decision this node adds."""
+    if isinstance(node, (ast.If, ast.For, ast.AsyncFor, ast.While, ast.ExceptHandler, ast.IfExp, ast.Assert)):
+        return [node.lineno]
+    if isinstance(node, ast.BoolOp):
+        return [node.lineno] * (len(node.values) - 1)
+    if isinstance(node, ast.comprehension):
+        return [node.target.lineno]
+    return [node.pattern.lineno] if isinstance(node, ast.match_case) else []
 
 
-def _python_symbols(tree: ast.Module) -> list[list]:
+def _python_symbols(tree: ast.Module, branches: list[int]) -> list[list]:
     found = []
 
     def visit(node, prefix):
@@ -118,7 +129,7 @@ def _python_symbols(tree: ast.Module) -> list[list]:
             if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                 name = f"{prefix}{child.name}"
                 function = not isinstance(child, ast.ClassDef)
-                found.append([name, child.lineno, child.end_lineno, _python_branches(child) if function else 0])
+                found.append([name, child.lineno, child.end_lineno, bisect_right(branches, child.end_lineno) - bisect_left(branches, child.lineno) if function else 0])
                 if not function:
                     visit(child, name + ".")
 
@@ -126,12 +137,12 @@ def _python_symbols(tree: ast.Module) -> list[list]:
     return found
 
 
-def _python_imports(tree: ast.Module) -> list[str]:
+def _python_imports(nodes: list[ast.AST]) -> list[str]:
     found = []
     # Imports that exist only for a type checker are not dependencies at run time.
-    typing_only = {inner for node in ast.walk(tree) if isinstance(node, ast.If) and ast.unparse(node.test).endswith("TYPE_CHECKING")
+    typing_only = {inner for node in nodes if isinstance(node, ast.If) and ast.unparse(node.test).endswith("TYPE_CHECKING")
                    for statement in node.body for inner in ast.walk(statement)}
-    for node in ast.walk(tree):
+    for node in nodes:
         if node in typing_only:
             continue
         if isinstance(node, ast.Import):

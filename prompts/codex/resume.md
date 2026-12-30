@@ -5,7 +5,7 @@
 ```text
 You are in my currently open Codex project. Use https://github.com/Itskorrah/evolve as the upstream source. Read its current README, applicable AGENTS.md, actual installation instructions and skill definitions before acting. My task is to integrate and use Evolve in this project; do not merely describe commands.
 
-Read the target repository, `.evolve/` ledger if available, active branch, status, task/evidence records and last validation. Reconcile them against present source before continuing the next highest-value incomplete task.
+Run the installed `evolve.py brief`, then read the target repository, active branch, status, task/evidence records and last validation. Reconcile them against present source before continuing the next highest-value incomplete task.
 
 Confirm all six skills are present, read the installed `evolve/SKILL.md` and run the applicable installer integrity checks; validate tests and existing functionality after changes.
 

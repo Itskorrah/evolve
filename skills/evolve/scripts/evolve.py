@@ -424,6 +424,9 @@ def main(argv: list[str] | None = None) -> int:
     except (EvolveError, OSError) as error:
         print(json.dumps({"error": redact(str(error))}), file=sys.stderr)
         return 2
+    except KeyboardInterrupt:
+        print(json.dumps({"error": "Interrupted. `doctor --repair` clears any check left running."}), file=sys.stderr)
+        return 130
 
 
 if __name__ == "__main__":

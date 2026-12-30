@@ -11,6 +11,9 @@ working changes. Maintain permission across the run; the ledger only records it.
 
 ## Inspect the foundation
 
+Run `evolve map` first. It lists instruction files, manifests, CI, candidate checks,
+areas and hotspots without executing anything, so you can read selectively.
+
 1. Read applicable AGENTS/CLAUDE instructions, contribution rules, architecture
    decisions, manifests, root scripts, CI and relevant roadmap sections.
 2. Confirm the actual checkout, remotes, base revision and uncommitted/untracked
@@ -43,6 +46,9 @@ resolve them.
 
 ## Record a compact operating brief
 
+Durable facts belong in `evolve learn`, anchored to their files; the ledger holds the
+rest. Together they should cover:
+
 - Goal, scope and important user workflows.
 - Repo/base revision and pre-existing changes.
 - Stack, boundaries, persistence and runtime constraints.
@@ -50,6 +56,6 @@ resolve them.
 - Delivery permission as stated by the user; relevant target repo/base branch.
 - Investigation coverage, immediate candidates and known blockers.
 
-Keep private operational detail in `.evolve/`. Update it when assumptions change.
+Update them when assumptions change.
 Project documentation that users/contributors need belongs in the project's normal
 docs, reviewed and sanitised separately.

@@ -1,78 +1,135 @@
-# Optional tools
+# Tool guide
 
-Tools live in `skills/evolve/scripts/` and are copied into the coordinator's folder.
-Run from the application repository root or pass the documented project argument.
-No third-party Python packages are needed. Exit codes: **0** successful operation,
-**1** failed check/gate/regression threshold, **2** invalid input or unavailable
-precondition. Output is JSON; stderr carries actionable errors.
-
-## Inventory
+Set `EVOLVE_ROOT` to the installed `evolve` skill folder, for example
+`/path/to/app/.agents/skills/evolve`. Below, `evolve` stands for:
 
 ```sh
-python3 "$EVOLVE_ROOT/scripts/inventory.py" --project "/path/to/app"
-python3 "$EVOLVE_ROOT/scripts/inventory.py" --project "/path/to/app" --output .evolve/inventory-001.json
+python3 "$EVOLVE_ROOT/scripts/evolve.py"
 ```
 
-Lists Git-visible files, likely stack manifests, instructions, CI files and language
-counts without reading source contents or running discovered scripts. Generated,
-dependency, state, credential-like and symlink files are explicitly excluded.
-Ignored untracked files are absent. `--max-files` bounds the included inventory and
-records remaining paths as omitted. File inventory does not establish audit coverage.
-Output refuses existing files and project traversal.
+Commands work from any directory in the repository, or with `--project /path/to/app`
+before the command. Exit codes: **0** success, **1** a check, gate or threshold failed,
+**2** invalid input or a missing precondition. Errors are JSON on standard error.
+`evolve <command> --help` lists every option.
 
-## Tasks and evidence
+## Understand
+
+| Command | Purpose |
+| --- | --- |
+| `evolve map` | Languages, instructions, candidate checks, areas and hotspots. `--files` lists included and excluded files. |
+| `evolve impact src/save.py` | Dependants, tests that reach the file, companions from history and documents that mention it. Defaults to uncommitted changes; `--task E001` uses the task's changes. |
+| `evolve scout --limit 10` | Ranked leads. Filter with `--category` or `--rule`. |
+| `evolve dismiss --lead L1a2b3 --reason "intentional"` | Hides a lead permanently and lowers its rule's rank here. |
+| `evolve context --task E001` | The task's working set. `--review` prints an independent reviewer's packet with the diff. |
+| `evolve brief --budget 1200` | Progress, gaps, affected work, lessons and the next step. |
+
+A hotspot's heat combines commits, branching and the share of commits that read as fixes
+over 24 months. It ranks attention, not quality. A shallow clone understates it.
+
+Scout looks for swallowed errors, shared mutable defaults, unsafe calls, missing
+timeouts, stubs, focused and disabled tests, broken links and commands in documentation,
+untested hotspots, repeatedly fixed files, tangled functions, import cycles, hidden
+coupling, copied blocks and unused modules.
+
+## Tasks
 
 ```sh
-python3 "$EVOLVE_ROOT/scripts/evolve.py" init --goal "Improve reliability"
-python3 "$EVOLVE_ROOT/scripts/evolve.py" add --title "Repair save cancellation" --evidence "Observed interrupted-save failure" --category correctness --criterion regression --criterion review --file src/save.py
-python3 "$EVOLVE_ROOT/scripts/evolve.py" start --task E001
-python3 "$EVOLVE_ROOT/scripts/evolve.py" run --task E001 --criterion regression --timeout 120 -- python3 -m unittest
-python3 "$EVOLVE_ROOT/scripts/evolve.py" observe --task E001 --criterion review --artifact .evolve/review.md --detail "Inspected changed contracts and recovery" --outcome pass
-python3 "$EVOLVE_ROOT/scripts/evolve.py" gate --task E001
-python3 "$EVOLVE_ROOT/scripts/evolve.py" finish --task E001 --summary "Save cancellation preserves state"
-python3 "$EVOLVE_ROOT/scripts/evolve.py" next
-python3 "$EVOLVE_ROOT/scripts/evolve.py" reconcile
+evolve init --goal "Improve reliability"
+evolve add --lead L1a2b3 --criterion regression --require-proof
+evolve add --title "Repair save cancellation" --evidence "Observed lost edits" --category correctness --criterion regression --file src/save.py
+evolve start --task E001
+evolve gate --task E001
+evolve finish --task E001 --summary "Cancelling a save keeps edits"
+evolve move --task E002 --status blocked --reason "Needs a test account"
+evolve delivery --task E001 --status merged --ref "https://example.invalid/pull/1"
+evolve status
+evolve next
+evolve conclude --reason "Remaining leads are intentional"
 ```
 
-Replace example files/commands with actual project paths and checks. Create and
-inspect the review artifact before recording it. Put `--project /path/to/app`
-**before the subcommand** when needed.
+`add` accepts `--impact`, `--effort` and `--risk` from 1 to 5, `--confidence`, and repeated
+`--criterion`, `--file` and `--depends-on`. `next` orders eligible tasks by
+impact × confidence / effort. `delivery` and `init --delivery` record facts; they perform
+no Git action and grant no permission.
 
-`add` supports `--impact`, `--effort`, `--risk` (1–5), `--confidence`, repeated
-`--criterion`, `--file` and `--depends-on`. The score assists prioritisation; it is
-not an automatic decision policy. Criteria are lowercase named labels. The task
-brief defines their behavioural meaning.
+## Evidence
 
-`move --status queued|blocked|deferred|rejected --reason "..."` records a decision.
-`delivery --status local|committed|pr|merged --ref "..."` records a separately
-verified result; it performs no Git or GitHub actions. `init --delivery` likewise
-records, rather than grants, the permission in the user's task.
+```sh
+evolve run --task E001 --criterion regression --timeout 120 -- python3 -m unittest
+evolve prove --task E001 --criterion regression --link .venv -- .venv/bin/pytest tests/test_save.py
+evolve probe --task E001 --max 12 --budget 300 -- python3 -m unittest
+evolve observe --task E001 --criterion review --artifact .evolve/review.md --detail "Checked recovery" --outcome pass
+evolve recheck
+evolve reconcile
+```
 
-Checks run an explicit argument vector with no shell expansion. Timeout is bounded
-to 1 hour per command; choose a shorter limit appropriate to the run. Output capture
-is bounded to 512 KiB and best-effort redacted. Processes that time out or leave
-incomplete output cannot supply passing evidence. Truncated large output is marked;
-inspect the relevant signal separately if it is missing.
+Commands are argument vectors; there is no shell. One execution is limited to an hour and
+512 KiB of captured output.
 
-Snapshots cover tracked and Git-visible untracked files, not ignored untracked
-runtime inputs. New source changes or modified inspected artifacts invalidate
-evidence. `finish` requires every registered criterion to have a current pass.
-Adequate tests and honest observations remain the operator's responsibility.
-See [the state reference](../skills/evolve/references/state.md) for lock/recovery.
+`prove` verdicts:
+
+| Verdict | Counts | Meaning |
+| --- | --- | --- |
+| proven | yes | Fails on the earlier source, passes now |
+| structural | yes | The earlier source could not load or compile the check |
+| vacuous | no | Passes on the earlier source too |
+| inconclusive | no | Timed out, or cannot run in an isolated checkout |
+| failing | no | Does not pass on the current source |
+
+`structural` is recognised from common error messages, so an unusual toolchain may be
+reported as `proven`; read `base_output_tail`. A Python project installed in editable mode
+could load the original source from the isolated checkout. Evolve puts the checkout
+first on `PYTHONPATH` to prevent that.
+
+`probe` changes comparisons, boolean and arithmetic operators, constants and Python
+return values in lines the task changed, one at a time, in an isolated checkout. A
+fault that breaks compilation counts as noticed. It exits 1 only when `--max-survivors`
+is exceeded.
+
+## Memory
+
+```sh
+evolve learn --kind pitfall --text "Totals are integers in pence" --file src/totals.py
+evolve recall totals rounding
+evolve recall --file src/totals.py
+evolve forget --id M1a2b3
+```
+
+## Lanes
+
+```sh
+evolve lane open --task E001 --name batch --approach "Batch the lookups"
+evolve lane list
+evolve lane compare --task E001 -- npm test
+evolve lane take --lane E001-batch
+evolve lane close --lane E001-other --reason "Slower"
+```
+
+`compare` judges the tests in the project's working tree, not each lane's own copies.
+`take` merges without committing and writes nothing on conflict.
+
+## Sessions
+
+```sh
+evolve loop --max-iterations 8 --patience 2 --timeout 3600 -- your-agent --its-flags
+evolve doctor --repair
+evolve export --output handoff.json
+evolve import --input handoff.json
+```
+
+The loop sends its prompt on standard input, or replaces `{prompt}` in an argument. An
+iteration may last up to six hours. Exit code 1 means it stopped without progress.
 
 ## Benchmarks
 
 ```sh
-python3 "$EVOLVE_ROOT/scripts/bench.py" run --name cli-load --workload sample-1000 --machine "runner-id" --runtime "actual-version" --mode release --samples 7 --warmups 1 --output .evolve/load-before.json -- your-app load sample-file
-python3 "$EVOLVE_ROOT/scripts/bench.py" compare .evolve/load-before.json .evolve/load-after.json --max-regression 5
+evolve bench run --name cli-load --workload sample-1000 --machine "runner-id" --runtime "actual-version" --mode release --samples 7 --warmups 1 --output .evolve/load-before.json -- your-app load sample-file
+evolve bench compare .evolve/load-before.json .evolve/load-after.json --max-regression 5
 ```
 
-`run` requires an explicit `--machine` runner/hardware identity and also records OS
-and architecture. Do not reuse an identity for distinct hardware. It captures
-process wall-clock samples, including process startup and output
-capture overhead. It requires a stable source snapshot and refuses failed commands
-and existing output files. Use a profiler or instrumented workload for internal
-latency, allocations, frame time or memory. Export actual samples in this format:
+`run` records process wall-clock time, including startup, from a stable source snapshot.
+It refuses failed commands and existing output files. For internal latency, memory or
+frame time, export samples from a profiler or instrumented workload in this format:
 
 ```json
 {
@@ -85,8 +142,6 @@ latency, allocations, frame time or memory. Export actual samples in this format
 }
 ```
 
-The numbers above illustrate the format, not Evolve performance. Both records need
-matching name, unit, direction, workload and environment, plus at least three
-positive finite samples. `higher` supports throughput-like metrics. Median change
-and relative median absolute deviation are descriptive; no significance or causal
-proof is claimed. The example 5% regression threshold is a configurable choice.
+These numbers show the format; they are not Evolve measurements. Records compare only
+when name, unit, direction, workload and environment match. The median change is
+descriptive, not a significance test.

@@ -187,6 +187,6 @@ def probe(root: Path, args, command: list[str]) -> tuple[dict, int]:
         ledger.task_by_id(state, args.task).setdefault("probes", []).append(record)
         ledger.save_state(root, state)
     failed = args.max_survivors is not None and len(survived) > args.max_survivors
-    return {"task": args.task, "tried": killed + len(survived), "available": len(candidates), "noticed": killed, "unnoticed": survived,
+    return {"task": args.task, "tried": killed + len(survived), "available": len(candidates), "noticed": killed, "unnoticed": [f"{m['file']}:{m['line']}: {m['was']}  →  {m['became']}" for m in survived],
             "meaning": "Each unnoticed fault is a changed line whose behaviour no check pins down. Strengthen the assertion, or confirm the fault is equivalent."
                        if survived else "The check noticed every sampled fault. This samples small faults; it is not a guarantee."}, 1 if failed else 0

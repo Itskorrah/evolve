@@ -7,6 +7,7 @@ import sys
 from unittest.mock import patch
 
 from support import RepositoryTest, call_main
+import common
 import evolve
 from common import EvolveError, StateLock, redact, run_command, snapshot
 
@@ -193,3 +194,10 @@ class RunnerTests(RepositoryTest):
         result = run_command(self.root, [sys.executable, "-c", "import sys; print(sys.argv[1])", literal], 10)
         self.assertIn(literal, result["output"])
         self.assertFalse((self.root / "accidental-file").exists())
+
+    def test_interrupting_the_runner_stops_the_command(self):
+        with patch("subprocess.Popen.wait", side_effect=[KeyboardInterrupt, None]), patch("common.kill_tree", wraps=common.kill_tree) as kill:
+            with self.assertRaises(KeyboardInterrupt):
+                run_command(self.root, [sys.executable, "-c", "import time; time.sleep(30)"], 60)
+        process = kill.call_args.args[0]
+        self.assertNotEqual(process.wait(timeout=5), 0)

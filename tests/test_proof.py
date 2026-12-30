@@ -118,7 +118,7 @@ class ProbeTests(RepositoryTest):
         before = (self.root / "app.py").read_bytes()
         result, code = self.probe("        self.assertEqual(value(5), 'big')\n")
         self.assertEqual(code, 0)
-        self.assertTrue(any(s["line"] == 2 for s in result["unnoticed"]))
+        self.assertTrue(any(s.startswith("app.py:2:") for s in result["unnoticed"]))
         self.assertEqual(before, (self.root / "app.py").read_bytes())
         self.assertTrue(any("probe" in a for a in self.ledger("gate", "--task", "E001")[0]["advice"]))
         self.assertEqual(self.probe("        self.assertEqual(value(5), 'big')\n", "--max-survivors", "0")[1], 1)
@@ -128,7 +128,7 @@ class ProbeTests(RepositoryTest):
         body = "".join(f"        self.assertEqual(value({n}), {v!r})\n" for n, v in cases.items()) + "        self.assertEqual(value(), 'big')\n"
         result, _ = self.probe(body)
         # The default argument can become 6 without any observable difference.
-        self.assertEqual([s["line"] for s in result["unnoticed"]], [1])
+        self.assertEqual([s.split(":")[1] for s in result["unnoticed"]], ["1"])
 
     def test_mutants_ignore_strings_comments_and_invalid_python(self):
         text = "x = 'a == b'  # 1 == 1\ny = f'{1 == 2}'\nz = a == b\n"

@@ -46,12 +46,20 @@ the current interface, implement a coherent change using the existing design sys
 and verify real interactions and relevant themes. Keep existing capabilities working.
 ```
 
+## Hard problem with several plausible answers
+
+```text
+Use $evolve on the slow invoice export. Write the acceptance test first, then have
+separate agents try two genuinely different approaches in lanes. Compare them on that
+test, explain your choice and integrate only the better one. Keep changes local.
+```
+
 ## Resume
 
 ```text
-Use $evolve to resume this application. Reconcile saved state with the current
-revision, reassess stale evidence, preserve other contributors' changes and continue
-the next eligible task. Apply only the delivery permission authorised in this task.
+Use $evolve to resume this application. Start from its brief, replay checks that later
+changes may have affected, preserve other contributors' changes and continue the next
+eligible task. Apply only the delivery permission authorised in this task.
 ```
 
 Evolve can operate with different tools and agent hosts. Replace `$skill-name` with

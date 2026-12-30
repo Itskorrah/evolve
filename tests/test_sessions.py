@@ -364,6 +364,21 @@ class LaneTests(RepositoryTest):
         self.assertFalse((self.root / "new.py").exists())
         self.assertTrue(lane.is_dir())
 
+    def test_lane_never_overwrites_an_ignored_file_and_merges_across_line_endings(self):
+        self.write(".gitignore", ".evolve/\nlocal.py\n")
+        lane = self.open("a")
+        self.write("local.py", "user = 1\n")
+        (lane / ".gitignore").write_text(".evolve/\n")
+        (lane / "local.py").write_text("lane = 1\n")
+        with self.assertRaisesRegex(EvolveError, "local.py"):
+            self.ledger("lane", "take", "--lane", "E001-a")
+        self.assertEqual((self.root / "local.py").read_text(), "user = 1\n")
+        (lane / "local.py").unlink()
+        self.write("app.py", (self.root / "app.py").read_text().replace("'a'", "'b'").replace("\n", "\r\n"))
+        (lane / "app.py").write_text((lane / "app.py").read_text().replace("return 1", "return 2"))
+        self.ledger("lane", "take", "--lane", "E001-a")
+        self.assertEqual((self.root / "app.py").read_bytes(), b"def value():\r\n    return 2\r\n\r\n\r\ndef other():\r\n    return 'b'\r\n")
+
     def test_lane_starts_from_uncommitted_work_and_resolves_to_the_project_ledger(self):
         self.write("draft.py", "d = 1\n")
         lane = self.open("a")
