@@ -14,8 +14,12 @@
 | Claude Code plugin | Manifest check | Installed with Claude Code 2.1.358; all six skills listed |
 | Skills CLI | None | Discovery listed all six skills |
 
+The test suite has been run on Linux with Python 3.10 and 3.13.
+
 ## Not established
 
+- The 1.0 suite has not yet run on macOS or Windows. The CI matrix covers both; read its
+  result before relying on them.
 - No live agent session has been evaluated with version 1.0. An early version was tried
   once, on one small Python application. There is no measured claim that Evolve
   improves an agent's results.
