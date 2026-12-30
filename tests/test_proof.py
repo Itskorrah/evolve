@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import subprocess
 import sys
+import time
+import unittest
 
-from support import RepositoryTest
+from support import HELPERS, RepositoryTest
 from common import EvolveError
 import proof
 import source
@@ -129,6 +132,24 @@ class ProbeTests(RepositoryTest):
         result, _ = self.probe(body)
         # The default argument can become 6 without any observable difference.
         self.assertEqual([s.split(":")[1] for s in result["unnoticed"]], ["1"])
+
+    def test_a_slow_command_is_reported_instead_of_overrunning_the_budget(self):
+        with self.assertRaisesRegex(EvolveError, "narrower test command"):
+            self.ledger("probe", "--task", "E001", "--budget", "1", *self.check("import time; time.sleep(1.2)"))
+
+    @unittest.skipIf(sys.platform == "win32", "Windows ends processes without a signal")
+    def test_termination_removes_the_scratch_checkout(self):
+        process = subprocess.Popen([sys.executable, str(HELPERS / "evolve.py"), "--project", str(self.root), "probe", "--task", "E001",
+                                    *self.check("import time; time.sleep(20)")], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        scratch = self.root / ".evolve/scratch"
+        deadline = time.monotonic() + 10
+        while not (scratch.is_dir() and any((p / "app.py").exists() for p in scratch.iterdir())) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        time.sleep(0.3)
+        process.terminate()
+        process.communicate(timeout=10)
+        self.assertEqual(process.returncode, 130)
+        self.assertEqual(list(scratch.iterdir()), [])
 
     def test_mutants_ignore_strings_comments_and_invalid_python(self):
         text = "x = 'a == b'  # 1 == 1\ny = f'{1 == 2}'\nz = a == b\n"

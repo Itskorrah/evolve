@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import signal
 import sys
 
 from common import WORKSPACE, EvolveError, StateLock, git, managed_path, now, project_root, redact, relative_path
@@ -126,7 +127,7 @@ def parser() -> argparse.ArgumentParser:
     probe.add_argument("--task", required=True)
     probe.add_argument("--file", action="append", default=[], help="Limit to these changed files")
     probe.add_argument("--max", type=int, default=12, help="Faults to try")
-    probe.add_argument("--budget", type=float, default=300, help="Seconds after which no further fault starts")
+    probe.add_argument("--budget", type=float, default=90, help="Seconds for the whole probe; keep it below your tool's time limit")
     probe.add_argument("--max-survivors", type=int, help="Exit 1 when more faults than this go unnoticed")
     executes(probe, links=True)
     observe = command("observe", "Record an inspected local artifact, not automated proof")
@@ -429,5 +430,11 @@ def main(argv: list[str] | None = None) -> int:
         return 130
 
 
+def interrupt(*unused) -> None:
+    raise KeyboardInterrupt
+
+
 if __name__ == "__main__":
+    # Hosts end slow commands with SIGTERM. Unwind, so children and checkouts are cleaned up.
+    signal.signal(signal.SIGTERM, interrupt)
     sys.exit(main())

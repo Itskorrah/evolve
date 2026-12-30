@@ -25,7 +25,8 @@ interface but is weak for a defect, because a missing name fails for any
 implementation. **Inconclusive** usually means the isolated checkout lacks an ignored
 file; add `--link`.
 
-`probe` samples one-token faults. Treat an unnoticed one as a question: is this
+`probe` samples one-token faults and runs the command once for each, so give it the
+narrowest relevant test command. Treat an unnoticed one as a question: is this
 branch, boundary or default specified anywhere? Add an assertion if it matters. Do not
 contort tests to catch equivalent changes. Neither command judges whether the
 requirement was right, whether workflows connect, or whether the design is good.

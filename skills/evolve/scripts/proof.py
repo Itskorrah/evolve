@@ -167,19 +167,26 @@ def probe(root: Path, args, command: list[str]) -> tuple[dict, int]:
                               "It may need ignored files (--link). Output: " + ledger.tail(control["output"], 8, 800))
         limit = min(args.timeout, max(10.0, control["seconds"] * 4))
         for item in chosen:
-            if time.monotonic() - started > args.budget:
+            remaining = args.budget - (time.monotonic() - started)
+            # Never start a run that the budget would cut short: that is not a noticed fault.
+            if remaining < control["seconds"] * 1.2:
                 break
             target = checkout / item["file"]
             original = target.read_bytes()
             target.write_bytes(item["text"].encode("utf-8", errors="surrogateescape"))
             try:
-                outcome = run_command(checkout, command, limit, env=env)
+                outcome = run_command(checkout, command, min(limit, max(1.0, remaining)), env=env)
             finally:
                 target.write_bytes(original)
+            if outcome["status"] == "timeout" and remaining < limit:
+                break
             if outcome["status"] == "pass":
                 survived.append({k: item[k] for k in ("file", "line", "was", "became")})
             else:
                 killed += 1
+    if not killed and not survived:
+        raise EvolveError(f"One run of this command takes {control['seconds']:.0f}s, so no fault fits in the {args.budget:g}s budget. "
+                          "Name a narrower test command or raise --budget.")
     record = {"time": now(), "fingerprint": snapshot["fingerprint"], "argv": redact_argv(command),
               "killed": killed, "survived": survived, "available": len(candidates)}
     with StateLock(root):
@@ -187,6 +194,6 @@ def probe(root: Path, args, command: list[str]) -> tuple[dict, int]:
         ledger.task_by_id(state, args.task).setdefault("probes", []).append(record)
         ledger.save_state(root, state)
     failed = args.max_survivors is not None and len(survived) > args.max_survivors
-    return {"task": args.task, "tried": killed + len(survived), "available": len(candidates), "noticed": killed, "unnoticed": [f"{m['file']}:{m['line']}: {m['was']}  →  {m['became']}" for m in survived],
+    return {"task": args.task, "tried": killed + len(survived), "seconds": round(time.monotonic() - started), "available": len(candidates), "noticed": killed, "unnoticed": [f"{m['file']}:{m['line']}: {m['was']}  →  {m['became']}" for m in survived],
             "meaning": "Each unnoticed fault is a changed line whose behaviour no check pins down. Strengthen the assertion, or confirm the fault is equivalent."
                        if survived else "The check noticed every sampled fault. This samples small faults; it is not a guarantee."}, 1 if failed else 0

@@ -57,7 +57,7 @@ no Git action and grant no permission.
 ```sh
 evolve run --task E001 --criterion regression --timeout 120 -- python3 -m unittest
 evolve prove --task E001 --criterion regression --link .venv -- .venv/bin/pytest tests/test_save.py
-evolve probe --task E001 --max 12 --budget 300 -- python3 -m unittest
+evolve probe --task E001 --max 12 --budget 90 -- python3 -m unittest
 evolve observe --task E001 --criterion review --artifact .evolve/review.md --detail "Checked recovery" --outcome pass
 evolve recheck
 evolve reconcile
@@ -82,8 +82,8 @@ could load the original source from the isolated checkout. Evolve puts the check
 first on `PYTHONPATH` to prevent that.
 
 `probe` changes comparisons, boolean and arithmetic operators, constants and Python
-return values in lines the task changed, one at a time, in an isolated checkout. A
-fault that breaks compilation counts as noticed. It exits 1 only when `--max-survivors`
+return values in lines the task changed, one at a time, in an isolated checkout and within `--budget` seconds.
+Give it the narrowest relevant test command. A fault that breaks compilation counts as noticed. It exits 1 only when `--max-survivors`
 is exceeded.
 
 ## Memory

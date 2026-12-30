@@ -228,6 +228,32 @@ class RecoveryTests(RepositoryTest):
         self.assertEqual(self.git("status", "--porcelain"), b"")
 
 
+    def test_each_malformed_field_is_refused_on_its_own(self):
+        self.init()
+        self.add()
+        self.ledger("start", "--task", "E001")
+        self.passing_check()
+        path = self.root / ".evolve/state.json"
+        original = path.read_text()
+        task, check = ("tasks", 0), ("tasks", 0, "checks", 0)
+        cases = [(("version",), 3), (("goal",), 7), (("delivery_mode",), "deploy"), (("baseline",), {}), (("lanes",), [{"name": "../x", "task": "E001", "base": "", "status": "open"}]),
+                 ((*task, "id"), "X1"), ((*task, "status"), "done"), ((*task, "category"), "misc"), ((*task, "confidence"), "sure"), ((*task, "impact"), True), ((*task, "effort"), 9),
+                 ((*task, "title"), None), ((*task, "criteria"), []), ((*task, "criteria"), ["regression", "regression"]), ((*task, "files"), ["../x"]), ((*task, "history"), None),
+                 ((*check, "criterion"), "other"), ((*check, "kind"), "claim"), ((*check, "status"), "probably"), ((*check, "before"), None), ((*check, "after"), {"fingerprint": "ab"}),
+                 ((*check, "kind"), "proof"), ((*check, "log"), "/etc/passwd"), ((*check, "artifact"), "a.txt")]
+        for keys, value in cases:
+            state = json.loads(original)
+            target = state
+            for key in keys[:-1]:
+                target = target[key]
+            target[keys[-1]] = value
+            path.write_text(json.dumps(state))
+            with self.subTest(field=keys, value=value), self.assertRaises(EvolveError):
+                self.ledger("status")
+        path.write_text(original)
+        self.assertEqual(self.ledger("status")[1], 0)
+
+
 class HandoffTests(RepositoryTest):
     def test_handoff_moves_knowledge_without_evidence_or_permission(self):
         self.ledger("init", "--goal", "Improve", "--delivery", "merge")
