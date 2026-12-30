@@ -199,6 +199,8 @@ def line_leads(name: str, facts: dict, text: str, masked: str) -> list[dict]:
         found.append(lead("conflict-marker", name, markers[0], "contains unresolved merge conflict markers", "conflict"))
     unsafe = UNSAFE.get("scripts" if lang in source.SCRIPTS else lang)
     debt = []
+    # Only a marker inside a comment counts; the same word in a string is data.
+    commented = source.mask(text, lang, strings=False).split("\n") if DEBT.search(text) else plain
     for number, (line, code) in enumerate(zip(lines, plain), 1):
         if len(line) > 1000:
             continue
@@ -213,8 +215,7 @@ def line_leads(name: str, facts: dict, text: str, masked: str) -> list[dict]:
             if unsafe and unsafe.search(code):
                 found.append(lead("unsafe-call", name, number, f"`{excerpt}`", excerpt))
         note = DEBT.search(line)
-        # Only comments count: the marker must have been blanked by the mask.
-        if note and note.group(1) not in code:
+        if note and note.group(1) not in commented[number - 1]:
             debt.append((number, note.group(1), note.group(2).strip(" */-")))
     if debt:
         urgent = next((d for d in debt if d[1] != "TODO"), debt[0])

@@ -153,7 +153,7 @@ class Base:
         block = "".join(f"  const total{n} = compute{n}(input, {n}) * factor{n};\n" for n in range(14))
         found = self.leads(**{
             "a_DOT_ts": f"export function a() {{\n{block}}}\ntry {{ go() }} catch (e) {{}}\n// FIXME: wrong for zero\n",
-            "b_DOT_ts": f"export function b() {{\n{block}}}\ntry {{ go() }} catch (e) {{ /* expected */ }}\nconst s = 'TODO: text';\n",
+            "b_DOT_ts": f"export function b() {{\n{block}}}\ntry {{ go() }} catch (e) {{ /* expected */ }}\nconst s = '// TODO: text';\n",
             "a_DOT_test_DOT_ts": "it.only('x', () => {})\nit.skip('y', () => {})\n",
             "README_DOT_md": "[ok](a.ts) [gone](docs/missing.md)\n\n```\n[example](nope.md)\nnpm run ship\nnpm run lint\n```\n",
             "package_DOT_json": '{"scripts": {"lint": "x"}}'})
