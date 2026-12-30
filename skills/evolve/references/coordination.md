@@ -31,8 +31,9 @@ in two ways:
 - **Parallel tasks.** One lane each, with agreed file ownership and interfaces.
   Settle shared schema or API changes before dependants build on them.
 - **Competing solutions.** Two or three genuinely different approaches to one hard
-  problem. Write the acceptance test in the project first: `compare` runs that copy
-  in every lane, so a lane cannot pass by weakening it. Choose by correctness, then
+  problem. Write the acceptance test in the project first: `compare` runs the
+  project's copy of every test in every lane, so a lane cannot pass by weakening one.
+  If the task changes tested behaviour, update that test in the project too. Choose by correctness, then
   by simplicity and fit. The ordering shown is not a verdict.
 
 `take` merges into the working tree without committing, and writes nothing if the

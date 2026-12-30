@@ -135,6 +135,33 @@ class RegressionGuardTests(RepositoryTest):
         self.assertEqual(states, {"E001": "queued", "E002": "complete"})
         self.assertIn("start --task E001", self.ledger("brief")[0])
 
+    def test_recheck_never_reuses_a_result_for_source_it_did_not_run_on(self):
+        value = self.check("import sys; sys.path.insert(0, '.'); sys.dont_write_bytecode = True; import one; assert one.v == 1")
+        # E003 passes, E004 then breaks the value, and E005 repeats E003's exact command.
+        edit = self.check("import pathlib; pathlib.Path('two.py').exists() or pathlib.Path('one.py').write_text('v = 1000')")
+        for number, command in ((3, value), (4, edit), (5, value)):
+            self.add(title=f"task {number}", files=("one.py",))
+            self.ledger("start", "--task", f"E00{number}")
+            self.ledger("run", "--task", f"E00{number}", "--criterion", "regression", *command)
+            self.ledger("finish", "--task", f"E00{number}", "--summary", "done")
+        (self.root / "two.py").unlink()
+        report, code = self.ledger("recheck")
+        self.assertEqual(code, 1)
+        self.assertIn("E005", report["reopened"])
+        self.assertNotIn("E003", report["reopened"])
+        self.assertIn("E003", report["source_changed_during_replay"])
+
+    def test_recheck_shares_one_run_between_tasks_on_unchanged_source(self):
+        command = self.check("print('same')")
+        for number in (3, 4):
+            self.add(title=f"task {number}", files=("one.py",))
+            self.ledger("start", "--task", f"E00{number}")
+            self.ledger("run", "--task", f"E00{number}", "--criterion", "regression", *command)
+            self.ledger("finish", "--task", f"E00{number}", "--summary", "done")
+        self.write("other.py", "o = 1\n")
+        report, code = self.ledger("recheck")
+        self.assertEqual((code, len(report["replayed"]), report["commands_run"]), (0, 4, 3))
+
     def test_recheck_runs_nothing_when_evidence_is_current_or_state_is_tracked(self):
         self.ledger("recheck")
         self.assertEqual(self.ledger("recheck")[0]["commands_run"], 0)
@@ -367,6 +394,25 @@ class LaneTests(RepositoryTest):
         self.ledger("lane", "close", "--lane", "E001-bad", "--reason", "failed")
         self.assertIn("test_app.py", (self.root / ".evolve/lanes/E001-bad.patch").read_text())
         self.assertEqual(self.git("worktree", "list").count(b"\n"), 1)
+
+    def test_a_lane_cannot_pass_by_weakening_or_deleting_an_existing_test(self):
+        self.write("tests/test_old.py", "import sys, unittest\nsys.path.insert(0, '.')\nfrom app import value\nclass T(unittest.TestCase):\n    def test(self):\n        self.assertEqual(value(), 1)\n")
+        self.write("tests/test_gone.py", "raise SystemExit('retired by the project')\n")
+        self.add(title="second", files=("tests",))
+        self.ledger("start", "--task", "E002")
+        lanes = {n: Path(self.ledger("lane", "open", "--task", "E002", "--name", n, "--approach", n)[0]["path"]) for n in ("honest", "weak", "deleted")}
+        (self.root / "tests/test_gone.py").unlink()
+        for name in ("weak", "deleted"):
+            (lanes[name] / "app.py").write_text("def value():\n    return 999\n")
+        (lanes["weak"] / "tests/test_old.py").write_text("import unittest\n")
+        (lanes["deleted"] / "tests/test_old.py").unlink()
+        (lanes["honest"] / "tests/test_extra.py").write_text("import unittest\nclass E(unittest.TestCase):\n    def test(self):\n        print('extra ran')\n")
+        result, code = self.ledger("lane", "compare", "--task", "E002", "--", sys.executable, "-m", "unittest", "discover", "-s", "tests")
+        self.assertEqual((code, result["passing"]), (0, ["E002-honest"]))
+        entries = {x["lane"]: x for x in result["lanes"]}
+        self.assertEqual(entries["E002-weak"]["lane_test_edits_ignored"], ["tests/test_old.py"])
+        self.assertEqual(entries["E002-deleted"]["lane_test_edits_ignored"], ["tests/test_old.py"])
+        self.assertIn("extra ran", (self.root / entries["E002-honest"]["log"]).read_text())
 
     def test_capture_sees_a_same_size_edit_made_in_the_same_second(self):
         lane = self.open("a")

@@ -426,7 +426,7 @@ def recheck(root: Path, task_id: str | None) -> tuple[dict, int]:
     state = read_state(root)
     tasks = [task_by_id(state, task_id)] if task_id else [t for t in state["tasks"] if t["status"] == "complete"]
     current = recorded_snapshot(root)
-    results, ran, manual = [], {}, []
+    results, ran, manual, judged = [], {}, [], []
     for task in tasks:
         if task["status"] not in {"active", "complete"}:
             raise EvolveError("Only active or completed tasks have checks to replay.")
@@ -434,19 +434,24 @@ def recheck(root: Path, task_id: str | None) -> tuple[dict, int]:
             check = next((c for c in reversed(task["checks"]) if c["criterion"] == criterion and c["kind"] != "observation" and c.get("replayable")), None)
             newest = latest(task, criterion)
             if newest and newest["status"] == "pass" and newest["after"]["fingerprint"] == current["fingerprint"]:
+                judged.append((task["id"], current["fingerprint"]))
                 continue
             if check is None:
                 if newest:
                     manual.append(f"{task['id']}/{criterion}")
                 continue
-            key = tuple(check["argv"])
-            before = recorded_snapshot(root)
+            before, timeout = recorded_snapshot(root), check.get("timeout", 120)
+            # A result is evidence only for the source it ran on, so an earlier replay
+            # is shared only while that source is unchanged.
+            key = (tuple(check["argv"]), timeout, before["fingerprint"])
             attempt = begin(root, task["id"], criterion, "command", before, ("active", "complete"))
             if key not in ran:
-                ran[key] = execute(root, check["argv"], check.get("timeout", 120), f"{task['id']}-{attempt}")
-            view, _ = complete(root, task["id"], attempt, {"before": before, "after": recorded_snapshot(root),
-                                                          "timeout": check.get("timeout", 120), **ran[key]})
+                result = execute(root, check["argv"], timeout, f"{task['id']}-{attempt}")
+                current = recorded_snapshot(root)
+                ran[key] = {"before": before, "after": current, "timeout": timeout, **result}
+            view, _ = complete(root, task["id"], attempt, dict(ran[key]))
             results.append({"task": task["id"], **view})
+            judged.append((task["id"], ran[key]["after"]["fingerprint"]))
     failed = sorted({r["task"] for r in results if r["status"] != "pass"})
     reopened = []
     with StateLock(root):
@@ -458,7 +463,12 @@ def recheck(root: Path, task_id: str | None) -> tuple[dict, int]:
                 state["concluded"] = None
                 reopened.append(identifier)
         save_state(root, state)
-    return {"replayed": results, "commands_run": len(ran), "reopened": reopened, "needs_reinspection": manual}, 1 if failed else 0
+    # A replayed command that edits the source leaves earlier results describing old source.
+    moved = sorted({identifier for identifier, seen in judged if seen != current["fingerprint"]} - set(failed))
+    report = {"replayed": results, "commands_run": len(ran), "reopened": reopened, "needs_reinspection": manual}
+    if moved:
+        report["source_changed_during_replay"] = moved
+    return report, 1 if failed or moved else 0
 
 
 # --- Reconciliation and recovery -------------------------------------------------

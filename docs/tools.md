@@ -105,7 +105,8 @@ evolve lane take --lane E001-batch
 evolve lane close --lane E001-other --reason "Slower"
 ```
 
-`compare` judges the tests in the project's working tree, not each lane's own copies.
+`compare` uses the project's copy of every test, old or new. A lane's edits to those
+tests are ignored and listed; tests that only the lane has still run.
 `take` merges without committing and writes nothing on conflict.
 
 ## Sessions

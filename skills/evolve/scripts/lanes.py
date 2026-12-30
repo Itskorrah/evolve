@@ -74,19 +74,25 @@ def compare(root: Path, args, command: list[str]) -> tuple[dict, int]:
     if not chosen:
         raise EvolveError("This task has no open lanes.")
     task = ledger.task_by_id(state, args.task)
-    # Tests written in the project after the task began are the shared acceptance
-    # test. They replace each lane's own copy, so no lane can pass by weakening them.
+    # The project's tests, old and new, replace each lane's own copies, so no lane can
+    # pass by weakening or deleting one. Tests that only a lane has stay in that lane.
     current = worktrees.capture(root, "evolve: comparing lanes")
     shared = [n for n, c in worktrees.changes(root, task["base"], current).items() if source.is_test(n) and c["status"] != "D"]
     results = []
     for lane in chosen:
         commit, changed = contents(root, lane)
+        dropped = {n for n, c in worktrees.changes(root, lane["base"], current).items() if c["status"] == "D"}
+        restored = [n for n, c in worktrees.changes(root, commit, current).items()
+                    if source.is_test(n) and (c["status"] != "D" or n in dropped)]
         with worktrees.scratch(root, commit, args.link) as checkout:
-            worktrees.overlay(root, checkout, shared)
+            worktrees.overlay(root, checkout, restored)
             outcome = run_command(checkout, command, args.timeout, env=worktrees.isolated_environment(checkout))
         log = ledger.write_log(root, f"lane-{lane['name']}", outcome["output"])
         entry = {"lane": lane["name"], "approach": lane.get("approach"), "status": outcome["status"], "seconds": outcome["seconds"],
                  **size(changed), "log": log}
+        overruled = sorted(set(restored) & set(changed))
+        if overruled:
+            entry["lane_test_edits_ignored"] = overruled
         if outcome["status"] != "pass":
             entry["output_tail"] = ledger.tail(outcome["output"], 12, 1500)
         results.append(entry)
