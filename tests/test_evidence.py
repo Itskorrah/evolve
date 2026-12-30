@@ -3,6 +3,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
+import subprocess
 import sys
 from unittest.mock import patch
 
@@ -196,7 +197,17 @@ class RunnerTests(RepositoryTest):
         self.assertFalse((self.root / "accidental-file").exists())
 
     def test_interrupting_the_runner_stops_the_command(self):
-        with patch("subprocess.Popen.wait", side_effect=[KeyboardInterrupt, None]), patch("common.kill_tree", wraps=common.kill_tree) as kill:
+        real_wait = subprocess.Popen.wait
+        waits = []
+
+        def interrupt_first(process, timeout=None):
+            # Later waits must be real: on Windows the cleanup itself runs taskkill.
+            waits.append(process)
+            if len(waits) == 1:
+                raise KeyboardInterrupt
+            return real_wait(process, timeout=timeout)
+
+        with patch("subprocess.Popen.wait", interrupt_first), patch("common.kill_tree", wraps=common.kill_tree) as kill:
             with self.assertRaises(KeyboardInterrupt):
                 run_command(self.root, [sys.executable, "-c", "import time; time.sleep(30)"], 60)
         process = kill.call_args.args[0]
