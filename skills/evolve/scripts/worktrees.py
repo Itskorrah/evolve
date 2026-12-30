@@ -26,7 +26,9 @@ def capture(root: Path, message: str, ref: str | None = None, workspace: Path | 
         existing = Path(os.fsdecode(git(root, "rev-parse", "--git-path", "index").strip()))
         existing = existing if existing.is_absolute() else root / existing
         if existing.is_file():
-            shutil.copyfile(existing, index)
+            # Keep the timestamp: Git compares it with file times to catch an edit made in
+            # the same second as the index. A newer copy would hide a same-size edit.
+            shutil.copy2(existing, index)
         env = {"GIT_INDEX_FILE": str(index)}
         git(root, "-c", "advice.addEmbeddedRepo=false", "-c", "core.safecrlf=false", "add", "-A", "--", ".",
             env=env, timeout=300)  # .evolve ignores itself.

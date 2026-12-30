@@ -252,7 +252,7 @@ def session(root, args) -> tuple[dict | str, int]:
                 raise EvolveError(f"No entry {args.id}.")
             data["entries"].remove(result)
         memory.save(root, data)
-    return {"forgotten" if args.action == "forget" else "learned": result}, 0
+    return {"forgotten" if args.action == "forget" else "learned": {**result, "anchors": sorted(result["anchors"])}}, 0
 
 
 @handles("map", "impact", "scout", "dismiss", "context")
@@ -372,9 +372,8 @@ def tasks(root, args) -> tuple[dict | str, int]:
                 for check in pending:
                     check.update({"status": "interrupted", "recovery_reason": redact(args.reason), "completed": now()})
         ledger.save_state(root, state)
-    result = ledger.slim_task(task)
+    result = ledger.receipt(task)
     if args.action == "finish":
-        result["strength"] = task["strength"]
         result["next"] = "Keep what a later session would otherwise rediscover: `learn --kind pitfall|decision|fact --text ... --file ...`."
     return result, 0
 

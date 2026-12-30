@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import re
+import shlex
 
 from common import (WORKSPACE, EvolveError, StateLock, atomic_json, changed_paths, file_hash,
                     git, load_json, load_manifest, managed_path, now, process_alive, redact, redact_argv,
@@ -237,8 +238,10 @@ def stalled(task: dict, criterion: str) -> int:
 
 
 def slim_check(check: dict) -> dict:
-    keys = ("id", "kind", "criterion", "status", "exit_code", "seconds", "argv", "log", "artifact", "detail")
+    keys = ("id", "kind", "criterion", "status", "exit_code", "seconds", "log", "artifact", "detail")
     slim = {k: check[k] for k in keys if check.get(k) is not None}
+    if check.get("argv"):
+        slim["command"] = shlex.join(check["argv"])
     if check.get("proof"):
         slim["verdict"] = check["proof"]["verdict"]
     return slim
@@ -255,6 +258,12 @@ def slim_task(task: dict) -> dict:
     if reason:
         slim["reason"] = reason
     return slim
+
+
+def receipt(task: dict) -> dict:
+    """Confirm a transition without repeating what the caller just supplied."""
+    keys = ("id", "title", "status", "criteria", "files", "summary", "strength")
+    return {**{k: task[k] for k in keys if task.get(k)}, "delivery": task.get("delivery")}
 
 
 # --- Transitions -----------------------------------------------------------------

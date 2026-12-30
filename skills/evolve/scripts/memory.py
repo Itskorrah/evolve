@@ -88,7 +88,7 @@ def recall(root: Path, data: dict, query: str = "", files=(), limit: int = 8) ->
     for order, entry in enumerate(data["entries"]):
         anchors = set(entry["anchors"])
         score = 5.0 * len(anchors & files) + 1.5 * bool({str(PurePosixPath(a).parent) for a in anchors} & folders)
-        score += sum(math.log(1 + len(texts) / frequency[w]) for w in texts[entry["id"]] & wanted)
+        score += sum(1 + math.log(len(texts) / frequency[w]) for w in texts[entry["id"]] & wanted)
         if (files or wanted) and score < 1:
             continue
         changed = sorted(n for n, digest in entry["anchors"].items() if anchor(root, n) != digest)

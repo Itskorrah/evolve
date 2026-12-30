@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import shlex
 
 from atlas import Atlas, impact
 from common import WORKSPACE, EvolveError, StateLock, atomic_json, git, load_json, managed_path, now, redact, run_command, runner_stopped
@@ -64,9 +65,9 @@ def brief(root: Path, state: dict, budget: int) -> str:
     tasks = state["tasks"]
     counts = {s: sum(t["status"] == s for t in tasks) for s in ("complete", "active", "queued", "blocked", "deferred", "rejected")}
     head = [f"# Evolve brief: {state['goal']}", "",
-            f"Tasks: " + (", ".join(f"{n} {s}" for s, n in counts.items() if n) or "none yet")
+            "Tasks: " + (", ".join(f"{n} {s}" for s, n in counts.items() if n) or "none yet")
             + f". Recorded delivery mode: {state['delivery_mode']} (a record, not permission).",
-            f"**Next:** {next_action(root, state, current)}"]
+            ""]
     active = []
     for task in (t for t in tasks if t["status"] == "active"):
         result = ledger.gate(root, task, current)
@@ -82,6 +83,8 @@ def brief(root: Path, state: dict, budget: int) -> str:
         report = ledger.reconcile(root, state, atlas.relevant)
         attention = [f"- {i} may be affected by changes to {ledger.named(report['affected_by'][i])}. `recheck` replays its checks."
                      for i in report["completed_with_stale_evidence"]]
+    step = "Replay the checks of affected completed work with `recheck` before building on it." if attention and not counts["active"] else next_action(root, state, current)
+    head[-1] = f"**Next:** {step}"
     recent = [f"- {t['id']} {t.get('summary') or t['title']} [{t.get('strength', 'checked')}; {(t.get('delivery') or {}).get('status', 'not delivered')}]" for t in finished[-5:][::-1]]
     scope = {f for t in tasks if t["status"] == "active" for f in t["files"]}
     query = " ".join([state["goal"], *(t["title"] for t in tasks if t["status"] == "active")])
@@ -105,7 +108,7 @@ def context(root: Path, state: dict, task: dict, budget: int, review: bool) -> s
     head = [f"# {'Review' if review else 'Task'} {task['id']}: {task['title']}", "", f"Category {task['category']}, impact {task['impact']}, risk {task['risk']}. Goal: {state['goal']}",
             f"Evidence: {task['evidence']}", "Criteria: " + ", ".join(task["criteria"]) + (" (proof required)" if task.get("require_proof") else "")]
     if review:
-        head += ["", "Judge the result yourself: does the change do what the evidence calls for, could the checks notice if it did not, and what else reaches this code? "
+        head += ["", "Judge the result yourself. Does the change do what the evidence calls for, could the checks notice if it did not, and what else reaches this code? "
                  "Answer accepted, changes required, or blocked, with file and line references."]
     outline = []
     for name in files[:12]:
@@ -121,7 +124,7 @@ def context(root: Path, state: dict, task: dict, budget: int, review: bool) -> s
         check = ledger.latest(task, criterion)
         if check:
             verdict = f", {check['proof']['verdict']}" if check.get("proof") else ""
-            checks.append(f"- {criterion}: {check['status']}{verdict} — `{' '.join(check.get('argv', [])) or check.get('artifact', check['kind'])}`")
+            checks.append(f"- {criterion}: {check['status']}{verdict} — `{shlex.join(check.get('argv', [])) or check.get('artifact', check['kind'])}`")
             if check["status"] in {"fail", "timeout", "error"} and check.get("tail") and not review:
                 checks += ["  " + line for line in ledger.tail(check["tail"], 8, 1200).splitlines()]
     survivors = [f"- {m['file']}:{m['line']} `{m['was']}` → `{m['became']}` went unnoticed" for m in ((task.get("probes") or [{}])[-1].get("survived") or [])[:8]]
