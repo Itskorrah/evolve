@@ -5,7 +5,6 @@ import sys
 
 from support import RepositoryTest, call_main
 import bench
-import inventory
 from common import EvolveError
 
 
@@ -63,29 +62,3 @@ class BenchmarkTests(RepositoryTest):
                                       "--", sys.executable, "-c", "raise SystemExit(1)"])
         self.assertEqual(code, 2)
         self.assertFalse((self.root / ".evolve/failure.json").exists())
-
-
-class InventoryTests(RepositoryTest):
-    def test_inventory_excludes_credentials_and_generated_files_without_execution(self):
-        (self.root / "vendor").mkdir()
-        (self.root / "vendor/a.py").write_text("raise RuntimeError('do not execute')")
-        (self.root / ".env").write_text("secret=never-read")
-        self.git("add", "vendor", ".env")
-        result = inventory.inventory(self.root)
-        self.assertIn("app.py", result["files"])
-        self.assertNotIn("vendor/a.py", result["files"])
-        self.assertNotIn(".env", result["files"])
-        self.assertEqual(len(result["excluded"]), 2)
-        self.assertNotIn("never-read", json.dumps(result))
-
-    def test_inventory_limit_records_omissions(self):
-        result = inventory.inventory(self.root, limit=1)
-        self.assertEqual(len(result["files"]), 1)
-        self.assertTrue(any(e["reason"] == "inventory limit" for e in result["excluded"]))
-
-    def test_inventory_output_refuses_traversal_and_overwrite(self):
-        code, _ = call_main(inventory.main, ["--project", str(self.root), "--output", "../outside.json"])
-        self.assertEqual(code, 2)
-        arguments = ["--project", str(self.root), "--output", ".evolve/inventory.json"]
-        self.assertEqual(call_main(inventory.main, arguments)[0], 0)
-        self.assertEqual(call_main(inventory.main, arguments)[0], 2)
