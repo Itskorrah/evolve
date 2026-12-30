@@ -30,7 +30,7 @@ Record both source snapshots and actual samples. Explain measurement overhead an
 noise. Report a small uncertain difference as uncertain; do not invent a causal
 performance claim from a single timing.
 
-The optional `scripts/bench.py` collects process wall-clock samples. It includes
+The optional `scripts/bench.py` (also `evolve bench`) collects process wall-clock samples. It includes
 process startup/output capture and is unsuitable for direct internal typing,
 frame-latency or memory claims. For those, use the host's profiler or an instrumented
 workload and export the actual metric into the benchmark record format. `compare`
@@ -39,9 +39,9 @@ rejects mismatched identity, units, workload, direction and environment.
 Examples from the application root:
 
 ```sh
-python3 "<EVOLVE_ROOT>/scripts/bench.py" run --name import --workload fixture-1000 --machine "<runner identity>" --runtime "<actual runtime>" --mode release --output .evolve/import-before.json -- <command> <args>
+evolve bench run --name import --workload fixture-1000 --machine "<runner identity>" --runtime "<actual runtime>" --mode release --output .evolve/import-before.json -- <command> <args>
 # Run the same invocation after implementation with import-after.json.
-python3 "<EVOLVE_ROOT>/scripts/bench.py" compare .evolve/import-before.json .evolve/import-after.json --max-regression 5
+evolve bench compare .evolve/import-before.json .evolve/import-after.json --max-regression 5
 ```
 
 A regression threshold is workload/project-specific. The example's 5% is not a

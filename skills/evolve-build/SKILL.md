@@ -11,7 +11,7 @@ contracts; adapt to project conventions instead of imposing a stack.
 
 ## Shared resources
 
-Load sibling `evolve` or resolve it next to this skill. Read
+Load sibling `evolve` or resolve it next to this skill. `evolve` below means `python3 "<sibling evolve folder>/scripts/evolve.py"`. Read
 [implementation](../evolve/references/implementation.md) and
 [verification](../evolve/references/verification.md). Load performance,
 compatibility or stack guidance there only when applicable. Missing shared
@@ -19,7 +19,8 @@ resources mean use this procedure and disclose the unavailable helpers.
 
 ## Procedure
 
-1. Confirm the trigger, evidence, scope, dependencies and observable criteria.
+1. With a ledger task, `evolve start` it before editing and read `evolve context`.
+   Confirm the trigger, evidence, scope, dependencies and observable criteria.
    Inspect relevant callers, state/persistence and failure behaviour. Establish
    the before state and the applicable baseline checks.
 2. For a real defect, create the smallest useful failing reproduction or test.
@@ -32,7 +33,8 @@ resources mean use this procedure and disclose the unavailable helpers.
    unsupported. Preserve public API/file compatibility unless a change is in scope.
 5. Run fast relevant checks while developing. Use the project's existing test
    patterns and verify behaviour through stable boundaries. Avoid meaningless
-   assertions or reducing checks to make a failure disappear.
+   assertions or reducing checks to make a failure disappear. Then `evolve prove`
+   the regression check; rewrite it if the result is vacuous.
 6. Inspect the resulting workflow. Measure claimed performance improvements with
    comparable inputs. Update relevant usage and architecture docs.
 7. Hand the diff, criteria, commands/results, artifacts and remaining concerns to

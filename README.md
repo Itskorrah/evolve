@@ -1,38 +1,66 @@
 # Evolve
 
-**Turn existing codebases into better software. Keep the evidence.**
+**Give your coding agent an existing repository. Get back better software, with proof.**
 
-Evolve is a portable skill pack for coding agents. It gives the agent a repeatable
-workflow for investigating an application, choosing worthwhile improvements,
-implementing them, verifying the result, and continuing with the next task.
+Evolve is a skill pack and a local engine for coding agents. The skills teach an
+agent how to improve an application. The engine handles what agents do badly on their
+own: knowing where to look, showing that a test really covers a fix, remembering
+what earlier sessions learned, and continuing until the work is finished.
 
-Use it to improve an open-source fork, repair a neglected project, strengthen a
-production application, or modernise an existing product. It works with the
-architecture you have and requires a reason for a rewrite.
-
-```text
-Understand → Baseline → Investigate → Prioritise
-    → Implement → Verify → Measure → Deliver → Repeat
-```
-
-The aim is completed, trustworthy engineering work: working features, repaired
-bugs, simpler code, better interfaces, and measured improvements.
-
-
-## Use with Codex — copy-and-paste workflows
-
-Open the **target project** in Codex and paste the prompt below. Codex should inspect [Evolve](https://github.com/Itskorrah/evolve), set up or reuse only the relevant integration, verify it and **execute** the workflow—not just print installation commands. Installation does not by itself grant permissions for unrelated projects or services.
+It is Python's standard library plus Git. No service, account, API key or dependency.
 
 ```text
-In my currently open Codex project, set up and use https://github.com/Itskorrah/evolve. Read the latest upstream README, skill entry points and prompts/codex/setup-and-run.md. Preserve existing work, inspect any installed skills, and prefer project-local setup. Install the Evolve coordinator and its five specialists into the currently open application project using the source repository's supported Codex project installer (Python 3.10+; prefer a reviewed local checkout). Verify integrity using its documented doctor/validation helpers. Invoke `$evolve` for an evidence-led audit of correctness, reliability, performance and UX, implement the highest-impact justified improvement, run meaningful tests, and continue through further worthwhile work while time permits. Use `.evolve/` for ignored state and respect the target application's stack. Confirm all six skills are present, read the installed `evolve/SKILL.md` and run the applicable installer integrity checks; validate tests and existing functionality after changes. Run feasible local verification. For verified scoped changes, commit to a feature branch, push, open a PR and merge where permitted; respect branch protection and security, never force-push or bypass required checks. Do not rely on GitHub Actions or incur costs. Report actual evidence and blockers.
+brief → map → scout → add → start → build → prove → probe → finish → learn → next task
 ```
 
-More copyable workflows: [full setup and run](prompts/codex/setup-and-run.md) · [update an installation](prompts/codex/update.md) · [resume](prompts/codex/resume.md) · [extended autonomous execution](prompts/codex/autonomous.md).
+## Why it is different
 
-## Start here
+Agents often write a fix, write a test, see green and report success. The test may
+pass without the fix. Evolve checks:
 
-Clone the pack and install it into the application you want to improve. The
-installer needs **Python 3.10+** and uses only the standard library.
+```console
+$ evolve prove --task E001 --criterion regression -- python3 -m unittest discover -s tests
+  "status": "fail",
+  "verdict": "vacuous",
+  "explanation": "The check also passes without the change, so it does not demonstrate it. …"
+```
+
+`prove` runs the check against the source as it was before the task started, carrying
+over only the tests. It must fail there and pass now. After the agent writes a test
+that covers the bug, the same command reports `"verdict": "proven"`.
+
+`probe` then plants small faults in the changed lines and lists the ones no check
+notices:
+
+```text
+cart.ts:4: if (i.qty > 0 && i.price >= 0) …  →  if (i.qty > 0 || i.price >= 0) …
+```
+
+| Command | What it gives the agent |
+| --- | --- |
+| `map`, `impact` | Structure, hotspots, dependants, the tests that reach a file, and files that usually change with it |
+| `scout` | Ranked leads from code, Git history and documentation; dismissed ones stay dismissed, and rules that mislead are trusted less |
+| `prove`, `probe` | Evidence that a check depends on the change, using whatever test command the project has |
+| `recheck` | Replays past checks affected by new changes and reopens work that regressed |
+| `lane` | Isolated checkouts for parallel work, or competing solutions judged by the same tests |
+| `learn`, `recall` | Lessons anchored to files and flagged when those files change |
+| `brief`, `context` | A resume point or working set within a token budget |
+| `loop` | Fresh agent sessions until the ledger shows that work ended or stopped moving |
+
+Dependency edges cover Python, JavaScript/TypeScript, Go, Rust, Java, Kotlin, Scala,
+C/C++, Ruby and PHP. Other languages still get history, documentation and text leads,
+and `map` says what is missing.
+
+## Install
+
+**Claude Code**
+
+```sh
+claude plugin marketplace add Itskorrah/evolve
+claude plugin install evolve@evolve
+```
+
+**Codex, Claude Code or another agent, into one project** (Python 3.10+)
 
 ```sh
 git clone https://github.com/Itskorrah/evolve.git
@@ -40,213 +68,97 @@ cd evolve
 python3 scripts/install.py install --host codex --project "/path/to/your-app"
 ```
 
-Then open **your application project** in the agent and invoke:
+Use `--host claude` for `.claude/skills`, `--scope global` instead of `--project` for
+every project, or `--target "/path/to/skills"` for any other agent.
+
+**Skills CLI:** `npx skills add Itskorrah/evolve`. Include `evolve` itself; the
+specialists use its tools.
+
+## Use
+
+Open your application in the agent and ask:
 
 ```text
-Use $evolve to improve this application. Investigate correctness, performance,
-maintainability, usability, and missing functionality. Prioritise substantial
-improvements, implement and verify them, and continue through the next useful
-tasks within this run. Keep changes local.
+Use $evolve to improve this application. Focus on reliability and usability. Implement
+and prove complete improvements, and keep going through the next useful tasks. Keep
+changes local.
 ```
 
-`$evolve` is a Codex skill invocation, not a terminal command. In Claude Code use
-`/evolve`. In another capable agent, ask it to load the `evolve/SKILL.md` file and
-follow it. See [host compatibility](docs/compatibility.md).
+Codex invokes `$evolve`. Claude Code uses `/evolve`, or `/evolve:evolve` when installed as
+a plugin. Elsewhere, ask the agent to follow `evolve/SKILL.md`.
 
-Already using the [Vercel Skills CLI](https://github.com/vercel-labs/skills)?
+You decide how far it goes by saying so: keep changes **local**, **commit** them, open
+a **pull request**, or **merge** after required checks pass. Installing Evolve or saving
+a mode never grants permission, and deployment is always separate. For findings only,
+use `$evolve-audit`. There are [more examples](docs/examples.md) and
+[Codex prompts to copy](prompts/codex/setup-and-run.md).
+
+### Keep going unattended
 
 ```sh
-npx skills add Itskorrah/evolve
+python3 "$EVOLVE_ROOT/scripts/evolve.py" loop --max-iterations 8 -- \
+  claude -p --permission-mode acceptEdits --allowedTools "Bash(python3:*)"
 ```
 
-Select `evolve` and the specialist skills you want. The coordinator includes the
-shared references and tools. The bundled installer installs all six by default
-and keeps that dependency intact.
+`EVOLVE_ROOT` is the installed `evolve` skill folder. Each iteration is a new process
+with a fresh context and the current brief. The loop ends when the agent concludes with
+no open work, or after two iterations in which the ledger and source did not change,
+whatever the agent claims. You supply the agent command, so you choose its permissions
+and pay for its usage. Create `.evolve/stop` to end it early.
 
-## What it improves
-
-| Area | What the agent looks for |
-| --- | --- |
-| Correctness and reliability | Reproducible bugs, crashes, data loss, broken workflows, recovery failures |
-| Security | Trust boundaries, authentication, authorisation, unsafe input, secrets, dependency risks |
-| Performance | Measured bottlenecks, responsiveness, memory, expensive work and unnecessary rendering |
-| Architecture and maintenance | Change friction, coupling, duplication, dead code, brittle interfaces |
-| Product and design | Incomplete features, confusing interactions, accessibility, consistency, customisation |
-| Tests and delivery | Missing regression coverage, unreliable checks, broken builds and release gaps |
-
-It distinguishes documented claims from working implementations. Findings need
-evidence. Feature suggestions need a concrete user benefit. Performance claims
-need comparable measurements.
-
-## Six skills, one workflow
+## The six skills
 
 | Skill | Purpose |
 | --- | --- |
-| **evolve** | Own the improvement loop, priorities, shared state and integration |
-| **evolve-audit** | Establish coverage, investigate problems and verify findings |
-| **evolve-build** | Complete a selected improvement through its real execution path |
-| **evolve-design** | Improve actual product flows and implement coherent interfaces |
-| **evolve-verify** | Independently challenge changes and verify their acceptance criteria |
-| **evolve-ship** | Deliver verified changes according to the user's GitHub authorisation |
+| **evolve** | Runs the improvement loop, priorities, shared state and integration |
+| **evolve-audit** | Investigates and verifies findings without changing the application |
+| **evolve-build** | Completes a selected improvement through its real execution path |
+| **evolve-design** | Improves actual product flows and interfaces |
+| **evolve-verify** | Challenges a change independently against its criteria |
+| **evolve-ship** | Delivers verified changes within your GitHub authorisation |
 
-The coordinator loads specialist guidance when it is useful. You can also invoke
-one specialist for a focused task. Missing tools or sibling skills are reported;
-the portable workflow still applies.
+## What it stores and runs
 
-## Choose how far it can go
+- Working records stay in `.evolve/` in your repository, which ignores itself. "Before"
+  states are private Git objects under `refs/evolve/`, which normal pushes do not send.
+  To delete them, remove `.evolve/` and run
+  `git for-each-ref --format="delete %(refname)" refs/evolve | git update-ref --stdin`.
+- Reading commands never execute project code. Only `run`, `prove`, `probe`, `recheck`,
+  `lane compare`, `bench` and `loop` execute anything, and only commands you or your
+  agent supplied.
+- Logs are redacted on a best-effort basis. Read anything before you share it.
+- `export` writes a handoff for another machine without logs, commands or permission.
 
-State delivery permission in your request. Evolve preserves that permission
-through the run; it does not ask again for routine steps already authorised.
+## Limits
 
-| Delivery | Example instruction |
-| --- | --- |
-| Local | "Implement improvements and keep changes local." |
-| Commit | "Commit verified improvements on this branch." |
-| Pull request | "Push a branch and create a PR in owner/repo." |
-| Merge | "Create PRs and merge verified improvements into main in owner/repo." |
+Proof shows that a check depends on a change. It does not show that the requirement
+was right, that a workflow is pleasant or that no other defect exists. Leads are
+heuristics and need confirmation. Dependency edges outside Python come from patterns
+and can miss dynamic loading. Evolve cannot extend your agent's limits, and results
+depend on the model using it.
 
-Installing the pack does not authorise external changes. Permission belongs to
-the user's task. Merge delivery requires current checks and respects branch
-protections. Production deployment is a separate action.
+[Tool guide](docs/tools.md) · [Architecture](docs/architecture.md) ·
+[Host compatibility](docs/compatibility.md) · [Testing](docs/testing.md) ·
+[Product status](PRODUCT_STATUS.md) · [Changelog](CHANGELOG.md)
 
-For an audit without implementation:
+## Update and remove
 
-```text
-Use $evolve-audit for a deep audit of this repository. Verify findings, show the
-highest-value opportunities, and make no application changes.
-```
-
-For sustained engineering:
-
-```text
-Use $evolve on this repository. Focus on reliability, speed and user experience.
-Implement complete improvements, use independent review when available, and
-keep choosing the next highest-value task. You may commit, push branches, create
-PRs and merge into main in owner/repo after the required checks pass. Preserve
-existing user changes. Record unfinished work so the next run can resume.
-```
-
-For resuming:
-
-```text
-Use $evolve to resume this project. Reconcile .evolve/state.json with the current
-code and continue the next eligible task using the same scope and delivery
-permission I have authorised in this conversation.
-```
-
-See [more examples](docs/examples.md) for focused performance and design work.
-
-## Evidence and continuity
-
-Working records live in `.evolve/` in the **application repository**, separate
-from the installed skill files. Keep this directory out of version control; it
-can contain internal findings and command output. Commit deliberately sanitised
-reports only when they are useful to the project.
-
-The coordinator records scope, the verified baseline, findings, task dependencies,
-acceptance criteria, checks, measurements and delivery status. The helper CLI
-supports task tracking, bounded command execution, evidence freshness checks and
-resumption. An old passing check cannot finish a task after source changes.
-
-```sh
-# From the application project; replace EVOLVE_ROOT with the installed evolve folder.
-python3 "$EVOLVE_ROOT/scripts/evolve.py" init --goal "Improve reliability and usability"
-python3 "$EVOLVE_ROOT/scripts/evolve.py" status
-```
-
-`EVOLVE_ROOT` is the folder containing the coordinator's `SKILL.md`. For the
-Codex project installation above it is `/path/to/your-app/.agents/skills/evolve`.
-The [tool guide](docs/tools.md) documents commands, formats and evidence limits.
-
-## Built for useful autonomy
-
-- Establish a baseline and preserve existing work before making changes.
-- Rank verified opportunities by impact, confidence, effort and risk.
-- Complete a small set of meaningful changes before expanding the queue.
-- Investigate with parallel agents when available; isolate implementation work.
-- Verify functionality, failure paths and the user's acceptance criteria.
-- Change approach when repeated attempts stop producing useful evidence.
-- Reserve time to validate, deliver and write a compact continuation record.
-
-Evolve adapts to the project's language, framework, build system and deployment
-model. It does not mandate a stack, a rewrite, a coverage percentage, or new
-infrastructure for every application.
-
-## What this pack provides
-
-Portable Markdown skills, detailed engineering references, templates, a managed
-installer, an inventory tool, a persistent task/evidence CLI, a benchmark tool,
-and tests. The Python tools require Git for repository snapshots; GitHub delivery
-uses the host's available connector or authenticated tooling.
-
-It is **not a background service**. Execution, models, browsing, UI access,
-subagents, credentials and time limits come from your agent environment. It can
-resume progress across runs; it cannot extend the host's limits or certify an
-application as production-ready from passing tests alone.
-
-Instructions are portable. Live behaviour across every agent host is not claimed
-as tested. [Validation and evaluation](docs/testing.md) separates automated tool
-checks from behavioural evaluation and host-specific verification.
-
-## Install, update and remove
-
-```sh
-python3 scripts/install.py install --host codex --scope global
-python3 scripts/install.py install --host claude --project "/path/to/your-app"
-python3 scripts/install.py install --target "/path/to/agent/skills" --dry-run
-```
-
-To update, pull this checkout and repeat the install command. To remove:
-
-```sh
-python3 scripts/install.py uninstall --host codex --project "/path/to/your-app"
-```
-
-The installer tracks owned files and refuses to overwrite locally edited or
-unmanaged installations. It preserves unrelated skills and user-added files.
-Installation does not alter agent configuration, permissions or model settings.
-
-## Check installation integrity
+Pull the checkout and repeat the install command to update. The installer refuses to
+overwrite edited or unmanaged files.
 
 ```sh
 python3 scripts/install.py verify --host codex --project "/path/to/your-app"
+python3 scripts/install.py uninstall --host codex --project "/path/to/your-app"
 ```
 
-`verify` is read-only: it hashes installed files against the ownership manifest
-and reports source drift as `outdated` without overwriting user edits. It does
-**not** execute a skill in the target host. The development branch records
-`0.2.0-dev` as an informational pack version, **not** a published release.
-After updating the checkout, repeat `install` to upgrade (edited files are
-refused rather than silently overwritten). The installer blocks Windows
-junction/reparse-point paths as well as symbolic links.
-
-See [product status](PRODUCT_STATUS.md) for implemented versus verified versus
-released capabilities and [reference evaluations](tests/evaluations/README.md)
-for four checkable workloads and paired model comparisons.
-
-## Develop the pack
-
-Run both standard-library checks locally without GitHub Actions:
+## Contribute
 
 ```sh
 python3 scripts/check.py
 ```
 
-Or run each command separately for narrower diagnosis:
-
-```sh
-python3 scripts/validate.py
-python3 -m unittest discover -s tests -v
-```
-
-The offline runner reports a failed or empty test discovery as a failure. It
-uses your current interpreter and operating system; it does not imply other
-Python versions, agent hosts or platforms were tested.
-
-Read [CONTRIBUTING.md](CONTRIBUTING.md) for changes and behavioural evaluation.
-The [architecture guide](docs/architecture.md) explains the package structure.
-
-## License
+This validates the package, checks every documented command against the real one and
+runs the tests. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 [MIT](LICENSE). Built and maintained by [Itskorrah](https://github.com/Itskorrah).
-Applications improved with Evolve retain their own licences and attribution.
+Applications improved with Evolve keep their own licences and attribution.

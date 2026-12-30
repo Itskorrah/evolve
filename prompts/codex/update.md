@@ -5,7 +5,7 @@
 ```text
 You are in my currently open Codex project. Use https://github.com/Itskorrah/evolve as the upstream source. Read its current README, applicable AGENTS.md, actual installation instructions and skill definitions before acting. My task is to integrate and use Evolve in this project; do not merely describe commands.
 
-Inspect the installed six-skill pack and source version, compare against upstream, preserve locally customised files, run the installer update/doctor commands from the actual checkout, then perform a small Evolve audit to check that the workflow still operates.
+Inspect the installed six-skill pack and source version, compare against upstream, preserve locally customised files, rerun the installer's `install` and `verify` actions from the actual checkout, then perform a small Evolve audit to check that the workflow still operates.
 
 Confirm all six skills are present, read the installed `evolve/SKILL.md` and run the applicable installer integrity checks; validate tests and existing functionality after changes.
 

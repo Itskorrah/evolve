@@ -4,7 +4,8 @@
 
 | Claim | Minimum useful evidence |
 | --- | --- |
-| Bug fixed | Original trigger/reproduction now passes and a regression test observes the fault |
+| Bug fixed | `prove` reports **proven**: the check fails on the earlier source and passes now |
+| Tests protect it | `probe` leaves no unexplained fault in the changed lines |
 | Feature complete | Real user/API flow, persistence where promised, and relevant failure/edge cases |
 | Faster or smaller | Repeated comparable workloads, environment/source records and measured distribution |
 | UI improved | Actual before/after states plus interaction checks appropriate to the claim |
@@ -16,9 +17,23 @@ test suite. Saving, authentication, migration or concurrency work needs tests th
 exercise its important failure modes. Existing baseline failures require explicit
 assessment; do not invent waivers or disable gates.
 
+## Proof and its limits
+
+A **vacuous** proof is the useful one: the check passed without the fix, so it would
+not have caught the defect. Assert the wrong result itself. **Structural** suits a new
+interface but is weak for a defect, because a missing name fails for any
+implementation. **Inconclusive** usually means the isolated checkout lacks an ignored
+file; add `--link`.
+
+`probe` samples one-token faults and runs the command once for each, so give it the
+narrowest relevant test command. Treat an unnoticed one as a question: is this
+branch, boundary or default specified anywhere? Add an assertion if it matters. Do not
+contort tests to catch equivalent changes. Neither command judges whether the
+requirement was right, whether workflows connect, or whether the design is good.
+
 ## Independently inspect
 
-Give a fresh reviewer the user outcome, criteria, base revision, diff and artifacts.
+Give a fresh reviewer `evolve context --task <id> --review` plus the artifacts.
 Ask it to inspect source and tests and reproduce suspected issues. Avoid feeding it
 the implementer's rationale as the expected answer. Vet review findings as carefully
 as audit findings. If no independent agent is available, perform a deliberate

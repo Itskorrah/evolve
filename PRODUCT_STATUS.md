@@ -1,66 +1,34 @@
 # Product status
 
-**19 October 2026 — improvements merged into main; no versioned release published.**
+**Version 1.0.0, 30 December 2026.** What exists, and how each part has been checked.
 
-Evolve provides six Markdown engineering skills, a managed Python installer,
-a source/evidence ledger and benchmark utilities. Separate implementation,
-test evidence, actual host acceptance and released software.
+| Capability | Automated tests | Exercised for real |
+| --- | --- | --- |
+| Ledger, freshness, gates, recheck, recovery | Yes | Synthetic Python project from the command line |
+| `prove` and `probe` | Python, with TypeScript-style mutation unit tests | Python `unittest` and Node's test runner |
+| `map`, `impact`, `scout` | Each supported language family | Click, Express and Django checkouts, read-only |
+| Memory, brief, context, handoff | Yes | Synthetic project |
+| Lanes | Yes, including conflicts and shared tests | Not yet by live agents |
+| `loop` | Scripted stand-in agents | **Not run with a real agent** |
+| Installer | Yes, including edits and unsafe paths | Temporary projects |
+| Claude Code plugin | Manifest check | Installed with Claude Code 2.1.358; all six skills listed |
+| Skills CLI | None | Discovery listed all six skills |
 
-| Capability | Implemented | Automated evidence | Real host acceptance | Released |
-| --- | --- | --- | --- | --- |
-| Six skills, installer, safe update/removal | Yes | Historical main matrix passed (Linux/macOS/Windows, Python 3.10/3.13) | Only prior small Python agent trial | Existing untagged main |
-| Read-only installer verification, checksum validation | Merged in PR #1 | Direct local installer contract tests plus historical CI | Not exercised in target agent hosts | No tagged release |
-| Windows reparse-point rejection (installer and ledger) | Merged in PRs #1 and #2 | Installer smoke tests and simulated ledger reparse-point regression | No live Windows device/host check for ledger change | No tagged release |
-| Evidence ledger and benchmark scripts | Existing | Existing unit/integration tests | One small Python trial in [validation](docs/validation.md) | Existing untagged main |
-| Four agent reference workloads and trial comparison | Merged in PR #1 | Four local fixture smoke tests and comparator positive/negative checks | Matched live runs outstanding | No tagged release |
-| Automated push/merge/publish | Not built into pack; agent-host delivery instructions only | Not certified as live workflow | Not established | No |
+CI runs the test suite on Linux, macOS and Windows with Python 3.10 to 3.13, and 1.0 was
+merged only after every combination passed.
 
-Direct local verification is available through `python scripts/check.py` and
-its two underlying commands; CI is not needed to execute these checks. Historical
-cross-platform CI was successful for the original PR #1 head, but does not certify
-the later ledger change or this offline runner. A passing local run verifies only
-the current interpreter and platform. No production deployment, cross-host
-certification or measured model quality improvement is claimed.
+## Not established
 
-## Ranked next work
+- No live agent session has been evaluated with version 1.0. An early version was tried
+  once, on one small Python application. There is no measured claim that Evolve
+  improves an agent's results.
+- Invocation inside Codex, Cursor, OpenCode and other hosts is documented from their
+  published formats, not tested here.
+- Dependency edges for Go, Rust, Java, C/C++, Ruby and PHP rest on synthetic fixtures.
 
-1. Run the complete offline pack suite from an actual clone on each available
-   platform/interpreter, and resolve any failures; do not rely on GitHub Actions.
-2. Run paired with/without agent trials for bug, UI, refactor and shipping; inspect
-   diffs, live keyboard/browser behaviour and token overhead when metered.
-3. Validate native skill loading and permissions on Codex, Claude Code, Cursor,
-   OpenCode and Antigravity versions used by real users.
-4. Review a release/versioning policy and tag only after approval and validation.
-5. Consider whole-pack recovery/rollback if actual interruption evidence warrants it.
+## Next
 
-## Recovery, permissions and privacy
-
-Install/uninstall manages selected skill directories and ownership state, not
-application source. Local edits are not overwritten. On a damaged installation,
-back up customisations, confirm no writer remains, and re-install from a reviewed
-source. The pack cannot grant push/merge/billing/deployment rights. Keep raw
-agent evidence and secrets private; publish only sanitised summaries.
-
-### Further maintenance finding
-
-Installer cleanup previously removed user-owned empty directories during repeat
-installation and uninstall. It now prunes only parent folders of removed managed
-files, with regression tests. Local reproduction and targeted Linux/Python 3.13
-contract tests established the before/after behaviour; native Windows/macOS
-verification of this increment remains unrun.
-
-### Follow-up security hardening
-
-The optional ledger's managed file guard now detects Windows junctions/reparse
-points as well as ordinary symbolic links. A platform-independent regression
-simulates the Windows attribute contract; native Windows verification remains
-an external validation item, not a completed host certification.
-
-### Offline validation improvement
-
-A single standard-library command, `python scripts/check.py`, now executes
-package validation and unittest discovery, including failure when discovery
-finds zero tests. The runner's positive, failing and empty-suite cases were
-verified in a synthetic local checkout with spaces in its path. Its execution
-against the complete live pack is still a validation gap where network access
-prevents retrieving the repository in this sandbox.
+1. Compare matched agent sessions with and without Evolve on the
+   [evaluation scenarios](tests/evaluations/README.md).
+2. Run `loop` with real agents and tune its prompt from what goes wrong.
+3. Check lead precision on more repositories, especially outside Python and JavaScript.

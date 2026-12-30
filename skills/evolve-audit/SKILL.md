@@ -11,7 +11,8 @@ and depth. An audit alone does not authorise fixes or external publication.
 ## Shared resources
 
 Resolve the sibling `evolve` skill using the host loader or the parent of this
-skill folder. Read its [audit reference](../evolve/references/audit.md),
+skill folder. `evolve` below means `python3 "<sibling evolve folder>/scripts/evolve.py"`.
+Read its [audit reference](../evolve/references/audit.md),
 [intake](../evolve/references/intake.md) and
 [prioritisation](../evolve/references/prioritisation.md). If absent, use the
 procedure below without claiming the shared tools were used. Work in the target
@@ -21,7 +22,7 @@ application, not the skill directory.
 
 1. Read user scope, applicable project instructions, architecture and CI. Record
    the current revision, pre-existing changes and relevant baseline failures.
-2. Map core workflows, trust boundaries, data ownership and important contracts.
+2. Run `evolve map`, then `evolve scout` for leads. Map core workflows, trust boundaries, data ownership and important contracts.
    Inspect code together with how it is reached and used.
 3. Investigate correctness, integrity/recovery, security, performance, maintenance,
    tests, dependencies, tooling, product/UI and docs. Weight effort by actual risk;
@@ -35,7 +36,8 @@ application, not the skill directory.
 6. Rank verified findings by impact, confidence, effort and fix risk. Give each a
    trigger, source references, observed/expected result, proposed scope and an
    acceptance test. Keep feature opportunities separate from defects.
-7. Return a small ready-to-implement queue plus coverage and material limits. In
+7. Confirm or `dismiss` each lead you examined, with a reason. Return a small
+   ready-to-implement queue plus coverage and material limits. In
    an Evolve implementation run, hand the best eligible task to the coordinator.
    For audit-only requests, report without modifying application source.
 

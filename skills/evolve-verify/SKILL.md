@@ -10,21 +10,25 @@ behaviour are authoritative evidence; the implementer's confidence is not.
 
 ## Shared resources
 
-Resolve sibling `evolve` using the host loader or adjacent directory and read
+Resolve sibling `evolve` using the host loader or adjacent directory. `evolve` below means `python3 "<sibling evolve folder>/scripts/evolve.py"`.
+Read
 [verification](../evolve/references/verification.md) and
 [state/evidence](../evolve/references/state.md). If unavailable, verify manually
 using this procedure and explicitly identify missing freshness guards.
 
 ## Procedure
 
-1. Obtain the user's outcome, criteria, base revision, current diff and artifact
+1. Start from `evolve context --task <id> --review` when a ledger exists. Obtain the
+   user's outcome, criteria, base revision, current diff and artifact
    locations. Inspect applicable project instructions and required checks.
 2. Read the actual changed code, callers, storage and integration seams. Check
    scope compliance, preserved contracts and maintainability. Trace each claimed
    outcome to an implemented path; investigate unreachable or mocked behaviour.
 3. Re-run appropriate tests/checks on the final source. Inspect assertions, test
    setup and fixture realism. A process exiting zero is evidence of execution,
-   not proof that its tests cover the promised outcome.
+   not proof that its tests cover the promised outcome. Use `evolve prove` to see
+   whether they fail without the change and `evolve probe` to find changed lines
+   that no check pins down.
 4. Exercise the core flow and relevant failure/recovery paths. For UI work inspect
    captures and interactions. For performance inspect comparable repeated
    measurements. For compatibility inspect round trips and preserved information.
@@ -42,7 +46,6 @@ state, not evidence of keyboard, touch or recovery interactions. Lack of a
 browser/host means `not_run`, not pass. If any required criterion is not
 actually accepted, report a blocked or changes-required verdict; do not silently
 upgrade a proxy test to a real-world acceptance result.
-
 
 Use a fresh-context reviewer when the host provides one, but do not spawn nested
 reviewers indefinitely. Review reports must be vetted. Any source change after

@@ -16,7 +16,7 @@ PACK_ROOT = Path(__file__).resolve().parent.parent
 SKILLS = ("evolve", "evolve-audit", "evolve-build", "evolve-design", "evolve-verify", "evolve-ship")
 MANIFEST = ".evolve-install.json"
 PACK_ID = "Itskorrah/evolve"
-PACK_VERSION = "0.2.0-dev"  # Package revision; not a published release tag.
+PACK_VERSION = "1.0.0"
 
 
 class InstallError(Exception):
@@ -234,6 +234,9 @@ def operate_locked(args, target: Path) -> dict:
         result.update({"integrity": "verified", "source_matches": source_matches,
                        "outdated": [name for name, matches in source_matches.items() if not matches]})
         return result
+    if args.action == "install":
+        invoke = {"codex": "$evolve", "claude": "/evolve"}.get(args.host if not args.target else "", "the evolve skill")
+        result["next"] = f"Open the application in your agent and invoke {invoke}. Restart the agent if it does not list the skill."
     if args.dry_run or not selected:
         return result
     target.mkdir(parents=True, exist_ok=True)

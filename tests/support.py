@@ -53,6 +53,20 @@ class RepositoryTest(unittest.TestCase):
         return self.ledger("run", "--task", identifier, "--criterion", criterion, "--", sys.executable, "-c", "print('verified')")
 
 
+    def write(self, name, text):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.encode("utf-8"))
+        return path
+
+    def commit(self, message="change"):
+        self.git("add", "-A")
+        self.git("-c", "user.name=Evolve Test", "-c", "user.email=test@example.invalid", "commit", "-qm", message)
+
+    def check(self, code):
+        return ["--", sys.executable, "-c", code]
+
+
 def call_main(function, arguments):
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):

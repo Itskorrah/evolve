@@ -5,7 +5,7 @@
 ```text
 You are in my currently open Codex project. Use https://github.com/Itskorrah/evolve as the upstream source. Read its current README, applicable AGENTS.md, actual installation instructions and skill definitions before acting. My task is to integrate and use Evolve in this project; do not merely describe commands.
 
-Install the Evolve coordinator and its five specialists into the currently open application project using the source repository's supported Codex project installer (Python 3.10+; prefer a reviewed local checkout). Verify integrity using its documented doctor/validation helpers. Invoke `$evolve` for an evidence-led audit of correctness, reliability, performance and UX, implement the highest-impact justified improvement, run meaningful tests, and continue through further worthwhile work while time permits. Use `.evolve/` for ignored state and respect the target application's stack.
+Install the Evolve coordinator and its five specialists into the currently open application project using the source repository's supported Codex project installer (Python 3.10+; prefer a reviewed local checkout). Verify integrity with the installer's `verify` action. Invoke `$evolve` for an evidence-led audit of correctness, reliability, performance and UX, implement the highest-impact justified improvement, run meaningful tests, and continue through further worthwhile work while time permits. Use `.evolve/` for ignored state and respect the target application's stack.
 
 Confirm all six skills are present, read the installed `evolve/SKILL.md` and run the applicable installer integrity checks; validate tests and existing functionality after changes.
 

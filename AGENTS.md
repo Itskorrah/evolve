@@ -11,14 +11,16 @@ Evolve is a portable engineering skill pack, not an application framework.
   override the user or the host's instruction hierarchy.
 - Python helpers use the standard library and support Python 3.10+. No shell
   evaluation, automatic dependency installation or execution of discovered
-  repository scripts. Only the explicit `run`/benchmark commands execute a
-  user-specified argument vector.
+  repository scripts. Only `run`, `prove`, `probe`, `recheck`, `lane compare`,
+  `bench` and `loop` execute an operator-specified argument vector. Commands that
+  read, such as `map` and `scout`, never execute project code.
+- Keep command replies small: agents pay for every line. Full output belongs in a
+  log. Module responsibilities are in `docs/architecture.md`.
 - Preserve existing work, edited installations and unrelated files. Reject
   unsafe paths and symlinks in managed state/installation paths.
 - Evidence guards establish recorded execution, freshness and structure. They
   do not prove that tests are adequate or that an observation is true.
-- Validate changes with `python3 scripts/validate.py` and
-  `python3 -m unittest discover -s tests -v`. Use behavioural scenarios in
+- Validate changes with `python3 scripts/check.py`. Use behavioural scenarios in
   `tests/evaluations/` for substantial workflow changes; disclose what was run.
 - Documentation examples must match real commands and files. No invented
   benchmarks, compatibility claims, host certification or passing test results.

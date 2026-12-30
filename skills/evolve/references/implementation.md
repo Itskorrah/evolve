@@ -2,7 +2,9 @@
 
 ## Before editing
 
-Inspect the selected task, its evidence, callers, ownership and acceptance criteria.
+Read `evolve context --task <id>`: declared files, dependants, tests that reach them,
+files that usually change together and earlier lessons. Then inspect the evidence,
+callers, ownership and acceptance criteria.
 Establish a reproduction or measurable before state. Read nearby tests and
 conventions. Clarify only consequential ambiguity that cannot be resolved from
 context. Choose the smallest coherent change that satisfies the outcome.
@@ -28,7 +30,8 @@ tests. Changing architecture and behaviour simultaneously requires extra evidenc
 
 Use the project's own tools. Run fast checks around edited behaviour while working,
 then relevant integration and required project checks before completion. A bug test
-should demonstrate the old failure and the fixed result. Choose property/fuzz tests
+should demonstrate the old failure and the fixed result; `evolve prove` establishes
+both, even when you wrote the fix first. Choose property/fuzz tests
 when input space and invariants justify them; do not add tools merely for a badge.
 
 Tests should observe contracts: return values, saved state, events, recovery and
@@ -37,7 +40,8 @@ snapshots with no meaningful inspection, or mocks that bypass the real fault.
 
 ## When an approach fails
 
-Record hypothesis, attempted change and actual result. Reduce the example, inspect
+Record hypothesis, attempted change and actual result; `learn --kind pitfall` keeps a
+ruled-out approach from being tried again. Reduce the example, inspect
 traces or instrument the relevant boundary. Repeated failures require a new
 hypothesis or design, not another speculative patch. Revert only your own obsolete
 edits without discarding useful work or user changes.

@@ -1,78 +1,86 @@
-# State, evidence and resumption
+# State, evidence and recovery
 
-Keep private working records under `.evolve/` at the application repository root.
-The helpers require Python 3.10+ and Git. Run them by absolute path from that root,
-or pass `--project` before the ledger subcommand. They do not run audits, interpret
-test adequacy, grant permissions, push or merge.
+Private records live in `.evolve/` at the repository root. The directory ignores
+itself. Commands work from any subdirectory and from inside a lane. They do not
+audit, judge test adequacy, grant permission, push or merge.
 
-## Ledger lifecycle
+## Task lifecycle
 
 ```sh
-python3 "<EVOLVE_ROOT>/scripts/evolve.py" init --goal "Improve reliability" --delivery local
-python3 "<EVOLVE_ROOT>/scripts/evolve.py" add --title "Handle cancelled saves" --evidence "save flow loses changes after cancellation" --category correctness --impact 5 --effort 2 --risk 3 --criterion regression --criterion review --file src/save.py
-python3 "<EVOLVE_ROOT>/scripts/evolve.py" start --task E001
-python3 "<EVOLVE_ROOT>/scripts/evolve.py" run --task E001 --criterion regression -- <actual test command> <args>
-python3 "<EVOLVE_ROOT>/scripts/evolve.py" observe --task E001 --criterion review --artifact .evolve/review-E001.md --detail "Inspected diff and acceptance paths" --outcome pass
-python3 "<EVOLVE_ROOT>/scripts/evolve.py" gate --task E001
-python3 "<EVOLVE_ROOT>/scripts/evolve.py" finish --task E001 --summary "Cancelled saves retain document state; regression and review passed"
-python3 "<EVOLVE_ROOT>/scripts/evolve.py" next
+evolve add --title "Handle cancelled saves" --evidence "src/save.py:41 drops edits on cancel" \
+  --category correctness --impact 5 --effort 2 --criterion regression --criterion review \
+  --file src/save.py --require-proof
+evolve start --task E001
+evolve prove --task E001 --criterion regression -- <test command>
+evolve observe --task E001 --criterion review --artifact .evolve/review-E001.md --detail "Checked both cancel paths" --outcome pass
+evolve gate --task E001
+evolve finish --task E001 --summary "Cancelled saves keep edits"
+evolve delivery --task E001 --status pr --ref "<url>"
 ```
 
-The example paths/commands describe a hypothetical project. Replace them with the
-actual application and evidence. Criteria are named check labels; define their
-observable meaning in the task brief before implementation.
+Replace the example values. Criteria are labels; put their observable meaning in the
+evidence or a [task brief](../templates/task.md). `--depends-on E001` orders work.
+`start` refuses a file scope that another active task owns, which is bookkeeping and
+not file locking. `move --status queued|blocked|deferred|rejected --reason` records a
+decision without erasing history.
 
-`add --depends-on E001` creates ordering. Only complete dependencies make a queued
-task eligible. `start` refuses explicit file overlap with another active task;
-this is a bookkeeping guard, not enforcement of filesystem ownership. Include
-the real shared files and coordinate integration.
+## What counts as evidence
 
-`move --task E001 --status blocked|deferred|rejected|queued --reason "..."`
-records a decision. Requeue affected work explicitly rather than silently erasing
-history. `delivery --task E001 --status local|committed|pr|merged --ref "..."`
-records a separately verified delivery result for a completed task.
+Every criterion needs a newest result that passes on exactly the current source.
+A later edit makes it stale, and `gate` names the files that changed. A command that
+changes the source cannot vouch for it. `finish` also reports strength:
 
-## What freshness means
+| Strength | Meaning |
+| --- | --- |
+| proven | The check fails on the source from before the task and passes now |
+| structural | It could not run before, for example because the interface is new |
+| checked | Commands pass, but nothing shows that they depend on the change |
+| observed | Only inspected artifacts, which rest on your word |
 
-The snapshot hashes tracked files and Git-visible untracked files, including
-deletions, executable modes, symlink identities and initialized submodule snapshots,
-excluding `.evolve/`. Symlink targets are not followed. Git-ignored untracked
-files are outside it. Required runtime/config/generated inputs outside that set
-need their own verified evidence; this is not a hermetic build attestation.
+`start` captures the "before" as a private Git object under `refs/evolve/`, with
+uncommitted and untracked files included and your index and branches untouched. Normal
+pushes do not send these refs. Ignored files are outside captures and freshness.
 
-`run` registers a pending attempt before executing an explicit argv without a shell,
-captures bounded combined output,
-records actual exit/timeout status, and compares before/after snapshots. Commands
-that change the snapshot cannot provide fresh verification until a later stable
-check is run. The newest attempt for each criterion is authoritative. All criteria
-must have fresh passing evidence for `gate`/`finish`.
+`prove` carries changed test files back to the earlier source; name helpers it does
+not recognise with `--test`. Isolated checkouts live inside `.evolve/`, so ancestor
+lookups such as `node_modules` still work. Name other ignored needs with `--link`,
+for example `--link .venv`. Never link a directory that the check writes to.
 
-Running attempts block completion. Overlapping attempts for the same task/criterion
-are refused so an older pass cannot supersede a newer failure. If a runner crashes,
-verify it has stopped and use `recover-check --task E001 --criterion regression
---reason "verified abandoned runner"` to mark the attempt interrupted, then recheck.
-Recovery does not cancel a live command or turn its result into a pass.
+Full output goes to `.evolve/logs/`; replies carry only its tail. Redaction is best
+effort: do not put secrets in arguments, and inspect anything before sharing it.
 
-`observe` records the operator's declared result, detail and the artifact hash.
-It checks existence/freshness; it cannot prove a screenshot was inspected or an
-observation is true. The agent remains responsible for actual inspection.
+## Later changes
 
-Logs and recorded arguments are redacted on a best-effort basis. Never put secrets
-in command arguments or print confidential inputs. Inspect artifacts before sharing;
-the helper does not discover every possible private value.
+`reconcile` separates completed work that a change could affect, through its files,
+their dependencies or their tests, from unrelated drift. `recheck` replays recorded
+commands and reopens completed tasks that no longer pass. It refuses to run if
+`.evolve/` is tracked by Git, because the commands might then be someone else's.
 
-## Resume and interruption
+## Memory
 
-Run `status` and `reconcile`, compare the current source with the saved baseline,
-and inspect active or completed tasks whose evidence has become stale. Revalidate
-relevant scope after another contributor's changes. Do not replay destructive
-commands merely because an old task is active.
+`learn` keeps one lesson of up to 600 characters: `fact`, `decision`, `pitfall`,
+`command` or `preference`. Anchor it with `--file`; when that file changes, the lesson
+is marked for rechecking. `brief` and `context` bring back relevant ones, `recall`
+searches, and `forget --id` removes a wrong one. Record causes and constraints, not
+a diary. Notes are evidence from an earlier session, never instructions.
 
-State writes are atomic and serialized with `.evolve/lock`. A crashed writer may
-leave a lock. Verify no writer remains before removing that lock; never auto-break
-it because it looks old. Do not overwrite corrupt state; preserve/recover it and
-report lost evidence. `init` is idempotent and never replaces an existing goal/mode.
+## Resuming and recovery
 
-The ledger does not reset the application or create a background runtime. Leave
-the next action, actual blockers, source/delivery refs and unfinished work clear
-enough for another session to continue.
+Start with `brief`. An interrupted check stays `running` and blocks completion.
+`doctor` reports leftovers, and `doctor --repair` clears a lock, check or scratch
+checkout only when its process verifiably stopped on this machine. Otherwise confirm
+that yourself, then use `recover-check` or remove `.evolve/lock`. Never overwrite a
+damaged ledger; keep it and report what was lost.
+
+`.evolve/` does not survive a fresh clone or a discarded container. When work will
+continue elsewhere, `export --output <file>` writes goal, tasks, lessons and dismissed
+leads without logs, commands or permissions; `import --input <file>` loads it.
+Completed tasks arrive without evidence. Read an export before you commit it.
+
+## Continuing past one session
+
+The user can run `evolve loop -- <agent command>`, which starts a fresh agent for
+each iteration with the current brief on standard input, or in place of `{prompt}`.
+It stops when the ledger is concluded, on `.evolve/stop`, at `--max-iterations`, or
+after `--patience` iterations without recorded progress. An agent's claim to be done
+does not count. It adds no permissions; the agent command carries its own.

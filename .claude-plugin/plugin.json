@@ -1,0 +1,10 @@
+{
+  "name": "evolve",
+  "version": "1.0.0",
+  "description": "Autonomous software improvement with proof: maps a repository, finds worthwhile work, shows that its tests fail without the change, remembers lessons and continues across sessions.",
+  "author": {"name": "Itskorrah", "url": "https://github.com/Itskorrah"},
+  "homepage": "https://github.com/Itskorrah/evolve",
+  "repository": "https://github.com/Itskorrah/evolve",
+  "license": "MIT",
+  "keywords": ["code-quality", "refactoring", "testing", "verification", "autonomous"]
+}
